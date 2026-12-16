@@ -11,6 +11,7 @@ document.querySelectorAll(".mobile-nav a").forEach((link) => {
   link.addEventListener("click", () => {
     mobileNav.classList.remove("open");
     menuToggle.setAttribute("aria-expanded", "false");
+    menuToggle.setAttribute("aria-label", "Abrir menú");
   });
 });
 
@@ -19,9 +20,7 @@ document.querySelector(".theme-toggle").addEventListener("click", () => {
   localStorage.setItem("edelweiss-theme", document.body.classList.contains("dark") ? "dark" : "light");
 });
 
-if (localStorage.getItem("edelweiss-theme") === "dark") {
-  document.body.classList.add("dark");
-}
+// El tema oscuro guardado se aplica en un script al inicio del <body>, para evitar el destello claro.
 
 // --- Pie de página: año y acceso de administración (solo si tiene URL) ---
 document.querySelector("#year").textContent = new Date().getFullYear();

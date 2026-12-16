@@ -99,7 +99,7 @@ body.dark .section h2, body.dark .booking h2, body.dark .faq h2, body.dark .gall
 .section-intro { margin: 18px auto 0; max-width: 680px; text-align: center; color: rgba(255,255,255,.72); font-size: 18px; }
 .care-benefits { max-width: 900px; margin: 38px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .care-benefits div { min-height: 58px; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: rgba(255,255,255,.06); }
-.care-benefits div::first-letter { color: var(--accent-light); }
+.care-benefits .check { color: var(--accent-light); font-size: 18px; }
 .care-steps { margin-top: 38px; padding-top: 32px; border-top: 1px solid rgba(255,255,255,.14); display: grid; grid-template-columns: repeat(3,1fr); gap: 28px; }
 .care-steps h3 { color: var(--accent-light); font-family: "Public Sans", sans-serif; font-size: 17px; }
 .care-steps p { margin: 7px 0 0; color: rgba(255,255,255,.72); }
@@ -148,6 +148,7 @@ body.dark .form-field label { color: #E3D2B0; }
 .faq-list { margin-top: 36px; border-top: 1px solid var(--border); }
 .faq-list details { border-bottom: 1px solid var(--border); }
 .faq-list summary { min-height: 66px; display: flex; align-items: center; cursor: pointer; font-weight: 700; list-style: none; }
+.faq-list summary::-webkit-details-marker { display: none; }
 .faq-list summary::after { content: "+"; margin-left: auto; color: var(--primary); font-size: 24px; }
 .faq-list details[open] summary::after { content: "−"; }
 .faq-list p { margin: -4px 35px 20px 0; color: color-mix(in srgb, var(--ink) 78%, var(--paper)); }
