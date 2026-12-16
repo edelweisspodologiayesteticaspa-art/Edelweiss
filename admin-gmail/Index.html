@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    :root { --primary:#1E3A5F; --green:#2E9E6B; --ink:#16212A; --paper:#FAF9F6; --soft:#EDF1F0; --border:rgba(22,33,42,.14); --danger:#B3261E; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--paper); line-height:1.5; }
+    h1 { margin:0; font-size:26px; color:var(--primary); }
+    h2 { margin:0 0 12px; font-size:18px; color:var(--primary); }
+    .wrap { width:min(1000px, calc(100% - 32px)); margin-inline:auto; }
+    .top { background:var(--primary); color:#fff; }
+    .top .wrap { min-height:58px; display:flex; align-items:center; gap:12px; }
+    .badge { padding:3px 10px; border-radius:999px; background:#ffdca0; color:#3b2a00; font-size:12px; font-weight:700; }
+    main { padding:24px 0 60px; }
+    .bar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 18px; }
+    .muted { margin:4px 0 0; color:#5b6670; font-size:14px; }
+    .btn { min-height:42px; padding:0 18px; border:1px solid var(--border); border-radius:999px; background:#fff; color:var(--ink); font:inherit; font-weight:700; cursor:pointer; }
+    .btn.primary { border-color:var(--green); background:var(--green); color:#10221a; }
+    .btn:disabled { opacity:.6; cursor:wait; }
+    .link { padding:0; border:0; background:none; color:var(--primary); font:inherit; font-weight:600; cursor:pointer; }
+    input, select, textarea { width:100%; min-height:42px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:#fff; color:var(--ink); font:inherit; }
+    textarea { min-height:80px; resize:vertical; }
+    label { display:flex; flex-direction:column; gap:5px; font-size:13px; font-weight:700; color:var(--primary); }
+    .card { padding:20px; border:1px solid var(--border); border-radius:14px; background:#fff; margin-bottom:14px; }
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    .full { grid-column:1 / -1; }
+    .actions { display:flex; justify-content:flex-end; gap:10px; }
+    #search { margin-bottom:14px; }
+    .list { display:grid; gap:8px; }
+    .row { display:flex; justify-content:space-between; align-items:center; gap:12px; width:100%; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:#fff; font:inherit; text-align:left; cursor:pointer; }
+    .row:hover { border-color:var(--green); }
+    .row small { color:#5b6670; }
+    .tag { padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; background:var(--soft); color:var(--primary); white-space:nowrap; }
+    .tag.warn { background:#fde8e6; color:var(--danger); }
+    .alerts { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+    .tabs { display:flex; gap:6px; margin-bottom:14px; border-bottom:1px solid var(--border); }
+    .tabs button { padding:10px 14px; border:0; border-bottom:3px solid transparent; background:none; font:inherit; font-weight:700; color:#5b6670; cursor:pointer; }
+    .tabs button[aria-selected="true"] { color:var(--primary); border-bottom-color:var(--green); }
+    dl { display:grid; grid-template-columns:200px 1fr; gap:8px 16px; margin:0; }
+    dt { font-weight:700; color:#5b6670; font-size:14px; }
+    dd { margin:0; white-space:pre-wrap; }
+    details.card summary { cursor:pointer; font-weight:700; color:var(--primary); }
+    details.card[open] summary { margin-bottom:14px; }
+    .entry h3 { margin:0; font-size:16px; }
+    .entry .meta { color:#5b6670; font-size:13px; margin:2px 0 10px; }
+    .entry dl { grid-template-columns:150px 1fr; }
+    .empty { padding:24px; text-align:center; color:#5b6670; }
+    .topnav { margin-left:auto; display:flex; gap:4px; }
+    .topnav button { min-height:38px; padding:0 14px; border:0; border-radius:999px; background:transparent; color:rgba(255,255,255,.8); font:inherit; font-weight:700; cursor:pointer; }
+    .topnav button[aria-current="page"] { background:rgba(255,255,255,.16); color:#fff; }
+    .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:14px; }
+    .tile { padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:#fff; }
+    .tile b { display:block; font-size:24px; color:var(--primary); }
+    .tile span { font-size:13px; color:#5b6670; }
+    .quick-add { display:grid; grid-template-columns:2fr 1fr 1fr auto; gap:10px; align-items:end; }
+    .filters { display:grid; grid-template-columns:1fr 200px; gap:10px; margin-bottom:14px; }
+    .stock { text-align:right; white-space:nowrap; }
+    .stock b { font-size:18px; color:var(--primary); }
+    .tag.ok { background:#e3f4ec; color:#1d6b47; }
+    .big-stock { font-size:32px; font-weight:800; color:var(--primary); }
+    .mov-types { display:flex; gap:6px; flex-wrap:wrap; }
+    .mov-types label { flex-direction:row; align-items:center; gap:6px; padding:8px 14px; border:1px solid var(--border); border-radius:999px; cursor:pointer; color:var(--ink); }
+    .mov-types input { width:auto; min-height:0; }
+    .mov-types label:has(input:checked) { border-color:var(--green); background:#e3f4ec; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:8px 6px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+    th { color:#5b6670; font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+    .num { text-align:right; white-space:nowrap; }
+    .table-wrap { overflow-x:auto; }
+    #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); max-width:90%; padding:12px 18px; border-radius:10px; background:var(--ink); color:#fff; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
+    #toast.show { opacity:1; }
+    #toast.error { background:var(--danger); }
+    @media (max-width:640px) {
+      .grid, .filters, .quick-add { grid-template-columns:1fr; }
+      .tiles { grid-template-columns:1fr 1fr; }
+      .top strong { display:none; }
+      dl, .entry dl { grid-template-columns:1fr; gap:2px; }
+      dd { margin-bottom:8px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <strong>Edelweiss</strong><span class="badge">Prueba</span>
+      <nav class="topnav" aria-label="Secciones">
+        <button type="button" data-go="pacientes" aria-current="page">Pacientes</button>
+        <button type="button" data-go="inventario">Inventario</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- Lista de pacientes -->
+    <section id="view-list">
+      <div class="bar"><h1>Pacientes</h1><button class="btn primary" id="btn-new" type="button">+ Nuevo paciente</button></div>
+      <input id="search" type="search" placeholder="Buscar por nombre, DNI o teléfono" aria-label="Buscar paciente">
+      <div id="patient-list" class="list"><p class="empty">Cargando…</p></div>
+    </section>
+
+    <!-- Alta / edición de paciente -->
+    <section id="view-form" hidden>
+      <button class="link" type="button" id="form-back">← Volver</button>
+      <div class="bar"><h1 id="form-title">Nuevo paciente</h1></div>
+      <form id="patient-form" class="card grid" autocomplete="off">
+        <input type="hidden" name="id">
+        <label>Nombres *<input name="nombres" required></label>
+        <label>Apellidos *<input name="apellidos" required></label>
+        <label>DNI / documento<input name="dni" inputmode="numeric"></label>
+        <label>Fecha de nacimiento<input name="fechaNacimiento" type="date"></label>
+        <label>Sexo<select name="sexo"><option value=""></option><option>Femenino</option><option>Masculino</option><option>Otro</option></select></label>
+        <label>Teléfono / WhatsApp<input name="telefono" type="tel"></label>
+        <label>Correo<input name="email" type="email"></label>
+        <label>Dirección<input name="direccion"></label>
+        <label>¿Diabetes?<select name="diabetes"><option value=""></option><option>No</option><option>Sí</option><option>No sabe</option></select></label>
+        <label>¿Hipertensión?<select name="hipertension"><option value=""></option><option>No</option><option>Sí</option><option>No sabe</option></select></label>
+        <label class="full">Alergias<textarea name="alergias" placeholder="Medicamentos, látex, anestesia…"></textarea></label>
+        <label class="full">Medicamentos que toma<textarea name="medicamentos"></textarea></label>
+        <label class="full">Otros antecedentes<textarea name="antecedentes" placeholder="Cirugías, problemas circulatorios, embarazo…"></textarea></label>
+        <div class="actions full"><button class="btn primary" type="submit">Guardar paciente</button></div>
+      </form>
+    </section>
+
+    <!-- Ficha del paciente -->
+    <section id="view-patient" hidden>
+      <button class="link" type="button" id="patient-back">← Pacientes</button>
+      <div class="bar">
+        <div><h1 id="p-name"></h1><p class="muted" id="p-meta"></p></div>
+        <button class="btn" id="btn-edit" type="button">Editar datos</button>
+      </div>
+      <div class="alerts" id="p-alerts"></div>
+
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-tab="historia" aria-selected="true">Historia clínica</button>
+        <button type="button" role="tab" data-tab="docs" aria-selected="false">Documentos</button>
+        <button type="button" role="tab" data-tab="datos" aria-selected="false">Datos personales</button>
+      </div>
+
+      <div data-panel="historia">
+        <details class="card" id="new-history">
+          <summary>+ Registrar atención</summary>
+          <form id="history-form" class="grid">
+            <label>Fecha *<input name="fecha" type="date" required></label>
+            <label>Profesional<input name="profesional"></label>
+            <label class="full">Motivo de consulta *<input name="motivo" required placeholder="Ej: uña encarnada pie derecho"></label>
+            <label class="full">Evaluación / examen del pie<textarea name="evaluacion"></textarea></label>
+            <label class="full">Diagnóstico<textarea name="diagnostico"></textarea></label>
+            <label class="full">Tratamiento realizado *<textarea name="tratamiento" required></textarea></label>
+            <label class="full">Indicaciones para casa<textarea name="indicaciones"></textarea></label>
+            <label>Próximo control<input name="proximoControl" type="date"></label>
+            <div class="actions full"><button class="btn primary" type="submit">Guardar atención</button></div>
+          </form>
+        </details>
+        <p class="muted">Las atenciones guardadas no se editan ni se borran: si hay que corregir algo, registre una nueva atención aclarándolo.</p>
+        <div id="history-list"></div>
+      </div>
+
+      <div data-panel="docs" hidden>
+        <form id="doc-form" class="card grid">
+          <label class="full">Archivo (PDF o imagen, máx. 10 MB) *<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
+          <label class="full">Descripción<input name="descripcion" placeholder="Ej: ficha escaneada, foto antes del tratamiento, receta"></label>
+          <div class="actions full"><button class="btn primary" type="submit">Subir documento</button></div>
+        </form>
+        <div id="doc-list" class="list"></div>
+      </div>
+
+      <div data-panel="datos" hidden><div class="card"><dl id="p-data"></dl></div></div>
+    </section>
+
+    <!-- Inventario: lista -->
+    <section id="view-inventory" hidden>
+      <div class="bar"><h1>Inventario</h1><button class="btn primary" id="btn-new-product" type="button">+ Nuevo producto</button></div>
+      <div class="tiles">
+        <div class="tile"><b id="t-count">0</b><span>Productos</span></div>
+        <div class="tile"><b id="t-low">0</b><span>Por reponer</span></div>
+        <div class="tile"><b id="t-value">S/ 0</b><span>Valor en stock</span></div>
+      </div>
+      <form id="quick-add" class="card quick-add" autocomplete="off">
+        <label>Producto *<input name="nombre" required placeholder="Ej: Fungiderm crema antimicótico 30 g"></label>
+        <label>Cantidad<input name="stockInicial" type="number" min="0" step="any" placeholder="0"></label>
+        <label>Valor unitario (S/)<input name="precio" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <button class="btn primary" type="submit">+ Agregar</button>
+      </form>
+      <div class="filters">
+        <input id="inv-search" type="search" placeholder="Buscar producto" aria-label="Buscar producto">
+        <select id="inv-filter" aria-label="Filtrar">
+          <option value="">Todos</option>
+          <option value="low">Por reponer</option>
+        </select>
+      </div>
+      <div id="product-list" class="list"><p class="empty">Cargando…</p></div>
+    </section>
+
+    <!-- Inventario: producto -->
+    <section id="view-product" hidden>
+      <button class="link" type="button" id="product-back">← Inventario</button>
+      <div class="bar"><h1 id="prod-title">Nuevo producto</h1></div>
+
+      <div class="card" id="movement-card" hidden>
+        <p class="muted">Stock actual</p>
+        <p class="big-stock" id="prod-stock"></p>
+        <form id="movement-form" class="grid">
+          <div class="mov-types full" role="radiogroup" aria-label="Tipo de movimiento">
+            <label><input type="radio" name="tipo" value="entrada" checked> + Entrada (compra)</label>
+            <label><input type="radio" name="tipo" value="salida"> − Salida (uso o venta)</label>
+            <label><input type="radio" name="tipo" value="ajuste"> = Ajuste (conteo)</label>
+          </div>
+          <label>Cantidad *<input name="cantidad" type="number" min="0" step="any" required></label>
+          <label>Motivo<input name="motivo" placeholder="Ej: compra proveedor, venta, vencido"></label>
+          <div class="actions full"><button class="btn primary" type="submit">Registrar movimiento</button></div>
+        </form>
+      </div>
+
+      <form id="product-form" class="card grid" autocomplete="off">
+        <input type="hidden" name="id">
+        <label class="full">Nombre *<input name="nombre" required placeholder="Ej: Gasa estéril 10x10"></label>
+        <label>Categoría<input name="categoria" list="categorias" placeholder="Ej: Insumos"></label>
+        <label>Unidad<input name="unidad" list="unidades" placeholder="Ej: unidades"></label>
+        <label id="initial-stock-field">Stock inicial<input name="stockInicial" type="number" min="0" step="any"></label>
+        <label>Stock mínimo (aviso)<input name="stockMinimo" type="number" min="0" step="any"></label>
+        <label>Costo unitario (S/)<input name="costo" type="number" min="0" step="0.01"></label>
+        <label>Precio de venta (S/)<input name="precio" type="number" min="0" step="0.01" placeholder="Solo si se vende"></label>
+        <label>Activo<select name="activo"><option>Sí</option><option>No</option></select></label>
+        <label class="full">Notas<textarea name="notas" placeholder="Proveedor, marca, vencimiento…"></textarea></label>
+        <div class="actions full"><button class="btn primary" type="submit">Guardar producto</button></div>
+      </form>
+      <datalist id="categorias"><option>Insumos</option><option>Productos de venta</option><option>Instrumental</option><option>Limpieza y desinfección</option></datalist>
+      <datalist id="unidades"><option>unidades</option><option>cajas</option><option>pares</option><option>ml</option><option>frascos</option></datalist>
+
+      <div class="card" id="history-card" hidden>
+        <h2>Últimos movimientos</h2>
+        <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Tipo</th><th class="num">Cant.</th><th class="num">Stock</th><th>Motivo</th></tr></thead><tbody id="mov-list"></tbody></table></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const $ = (s) => document.querySelector(s);
+    const views = ["view-list", "view-form", "view-patient", "view-inventory", "view-product"];
+    const section = { "view-list": "pacientes", "view-form": "pacientes", "view-patient": "pacientes",
+      "view-inventory": "inventario", "view-product": "inventario" };
+    let patients = [];
+    let current = null; // { paciente, historias, documentos }
+
+    // google.script.run como promesa. Fuera de Google (archivo abierto en el navegador)
+    // se usa un modo de vista previa con datos de ejemplo en memoria.
+    const PREVIEW = typeof google === "undefined" || !google.script;
+    function api(fn, ...args) {
+      if (PREVIEW) {
+        return new Promise((resolve, reject) => setTimeout(() => {
+          try { resolve(JSON.parse(JSON.stringify(mock[fn](...JSON.parse(JSON.stringify(args)))))); }
+          catch (e) { reject(e); }
+        }, 250));
+      }
+      return new Promise((resolve, reject) => {
+        google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[fn](...args);
+      });
+    }
+
+    /* ---------- Vista previa (solo fuera de Google) ---------- */
+    const mock = (() => {
+      const uid = () => Math.random().toString(36).slice(2, 10);
+      const now = () => new Date().toISOString().slice(0, 16).replace("T", " ");
+      const user = "vista-previa@ejemplo.com";
+      const db = {
+        pacientes: [
+          { id: "p1", fechaRegistro: "2026-11-20 10:15", nombres: "Rosa", apellidos: "Quispe Huamán", dni: "40112233", fechaNacimiento: "1961-04-12", sexo: "Femenino", telefono: "+51 999 111 222", email: "", direccion: "SJL", diabetes: "Sí", hipertension: "No", alergias: "Penicilina", medicamentos: "Metformina 850 mg", antecedentes: "" },
+          { id: "p2", fechaRegistro: "2026-12-02 16:40", nombres: "Carlos", apellidos: "Mendoza Ríos", dni: "70445566", fechaNacimiento: "1990-09-30", sexo: "Masculino", telefono: "+51 988 333 444", email: "carlos@ejemplo.com", direccion: "", diabetes: "No", hipertension: "No", alergias: "", medicamentos: "", antecedentes: "Deportista" }
+        ],
+        historias: [
+          { id: "h1", pacienteId: "p1", fecha: "2026-11-20", motivo: "Control pie diabético", evaluacion: "Piel seca en talones, sin heridas.", diagnostico: "Hiperqueratosis plantar leve", tratamiento: "Corte de uñas y retiro de durezas", indicaciones: "Crema hidratante diaria, revisar pies cada noche", proximoControl: "2026-12-20", profesional: "Podóloga", registradoPor: user, registradoEl: "2026-11-20 10:40" },
+          { id: "h2", pacienteId: "p2", fecha: "2026-12-02", motivo: "Uña encarnada pie derecho", evaluacion: "Borde lateral del hallux inflamado", diagnostico: "Onicocriptosis grado I", tratamiento: "Espiculotomía", indicaciones: "Calzado holgado, no cortar en curva", proximoControl: "2026-12-16", profesional: "Podóloga", registradoPor: user, registradoEl: "2026-12-02 17:05" }
+        ],
+        documentos: [
+          { id: "d1", pacienteId: "p1", fecha: "2026-11-20 10:45", nombre: "ficha-ingreso.pdf", tipo: "application/pdf", descripcion: "Ficha escaneada", url: "#" }
+        ],
+        // Mismos productos que INITIAL_PRODUCTS en Code.gs.
+        productos: [
+          ["Fungiderm crema antimicótico 30 g", 0],
+          ["Mupiderm crema antibiótico secante 30 g", 0],
+          ["Cicafort crema antibiótico regeneradora 30 g", 0],
+          ["Cicafort crema antibiótico regeneradora 15 g", 2],
+          ["Terbinafina 8% + urea 10% gotas antimicótico 30 ml", 1],
+          ["Terbiderm 8% gotas antimicótico 30 ml", 0],
+          ["Amorolderm 8% gotas antimicótico 30 ml", 0],
+          ["Amorolderm 8% + ácido undecilénico 10% gotas antimicótico 30 ml", 0],
+          ["Talderm talco antimicótico 80 g", 0],
+          ["Desinfectante de calzado 120 ml", 0]
+        ].map(([nombre, stock], i) => ({ id: "i" + (i + 1), nombre, categoria: "Productos de venta", unidad: "unidades",
+          stock, stockMinimo: 1, costo: 0, precio: 0, notas: "", activo: "Sí" })),
+        movimientos: [
+          { id: "m1", productoId: "i4", fecha: "2026-12-13 09:00", tipo: "entrada", cantidad: 2, stockAnterior: 0, stockNuevo: 2, motivo: "Stock inicial" },
+          { id: "m2", productoId: "i5", fecha: "2026-12-13 09:00", tipo: "entrada", cantidad: 1, stockAnterior: 0, stockNuevo: 1, motivo: "Stock inicial" }
+        ]
+      };
+      const find = (list, id, what) => { const r = db[list].find((x) => x.id === id); if (!r) throw new Error(what + " no encontrado."); return r; };
+      const move = (id, tipo, cant, motivo) => {
+        const p = find("productos", id, "Producto");
+        const prev = p.stock, next = tipo === "entrada" ? prev + cant : tipo === "salida" ? prev - cant : cant;
+        if (next < 0) throw new Error(`No hay stock suficiente: quedan ${prev} ${p.unidad || "unidades"}.`);
+        p.stock = Math.round(next * 1000) / 1000;
+        db.movimientos.push({ id: uid(), productoId: id, fecha: now(), tipo, cantidad: cant, stockAnterior: prev, stockNuevo: p.stock, motivo });
+        return p.stock;
+      };
+      return {
+        listPatients: () => db.pacientes,
+        getPatient: (id) => ({
+          paciente: find("pacientes", id, "Paciente"),
+          historias: db.historias.filter((h) => h.pacienteId === id).sort((a, b) => (b.fecha + b.registradoEl).localeCompare(a.fecha + a.registradoEl)),
+          documentos: db.documentos.filter((d) => d.pacienteId === id)
+        }),
+        savePatient: (d) => {
+          if (!d.nombres || !d.apellidos) throw new Error("Nombres y apellidos son obligatorios.");
+          if (d.id) { Object.assign(find("pacientes", d.id, "Paciente"), d); return d.id; }
+          const rec = { ...d, id: uid(), fechaRegistro: now() }; db.pacientes.push(rec); return rec.id;
+        },
+        addHistory: (pid, d) => { db.historias.push({ ...d, id: uid(), pacienteId: pid, registradoPor: user, registradoEl: now() }); return true; },
+        uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, url: "#" }); return true; },
+        listProducts: () => db.productos,
+        saveProduct: (d) => {
+          if (!d.nombre) throw new Error("El nombre del producto es obligatorio.");
+          const nums = { stockMinimo: +d.stockMinimo || 0, costo: +d.costo || 0, precio: +d.precio || 0 };
+          if (d.id) { const p = find("productos", d.id, "Producto"); Object.assign(p, d, nums, { stock: p.stock }); return d.id; }
+          const rec = { ...d, ...nums, id: uid(), stock: 0 }; delete rec.stockInicial; db.productos.push(rec);
+          if (+d.stockInicial > 0) move(rec.id, "entrada", +d.stockInicial, "Stock inicial");
+          return rec.id;
+        },
+        addMovement: (id, m) => {
+          const c = Number(m.cantidad);
+          if (!(c >= 0) || (m.tipo !== "ajuste" && c === 0)) throw new Error("Ingrese una cantidad válida.");
+          return move(id, m.tipo, c, m.motivo || "");
+        },
+        listMovements: (id) => db.movimientos.filter((m) => m.productoId === id).slice().reverse()
+      };
+    })();
+
+    // Crea elementos sin innerHTML (evita inyectar HTML con datos guardados)
+    function el(tag, props = {}, ...children) {
+      const node = document.createElement(tag);
+      Object.entries(props).forEach(([k, v]) => {
+        if (k === "class") node.className = v;
+        else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, v);
+      });
+      children.flat().forEach((c) => c != null && c !== false && node.append(c));
+      return node;
+    }
+
+    function toast(msg, isError) {
+      const t = $("#toast");
+      t.textContent = msg;
+      t.className = "show" + (isError ? " error" : "");
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => (t.className = ""), isError ? 6000 : 3000);
+    }
+
+    function show(id) {
+      views.forEach((v) => (document.getElementById(v).hidden = v !== id));
+      document.querySelectorAll(".topnav button").forEach((b) =>
+        b.dataset.go === section[id] ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+      window.scrollTo(0, 0);
+    }
+
+    async function busy(button, task) {
+      button.disabled = true;
+      try { await task(); }
+      catch (e) { toast(e && e.message ? e.message : String(e), true); }
+      finally { button.disabled = false; }
+    }
+
+    function formData(form) {
+      return Object.fromEntries(new FormData(form).entries());
+    }
+
+    function age(dateStr) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || "")) return "";
+      const b = new Date(dateStr + "T00:00:00"), n = new Date();
+      let a = n.getFullYear() - b.getFullYear();
+      if (n < new Date(n.getFullYear(), b.getMonth(), b.getDate())) a--;
+      return a >= 0 ? a + " años" : "";
+    }
+
+    function today() {
+      const d = new Date();
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    }
+
+    /* ---------- Lista ---------- */
+    async function loadList() {
+      try {
+        patients = await api("listPatients");
+        renderList();
+      } catch (e) {
+        $("#patient-list").replaceChildren(el("p", { class: "empty" }, "No se pudo cargar: " + e.message));
+      }
+    }
+
+    function renderList() {
+      const q = $("#search").value.trim().toLowerCase();
+      const items = patients
+        .filter((p) => !q || [p.nombres, p.apellidos, p.dni, p.telefono].join(" ").toLowerCase().includes(q))
+        .sort((a, b) => (a.apellidos + a.nombres).localeCompare(b.apellidos + b.nombres, "es"));
+
+      $("#patient-list").replaceChildren(
+        ...(items.length ? items.map((p) =>
+          el("button", { class: "row", type: "button", onclick: () => openPatient(p.id) },
+            el("span", {}, el("strong", {}, `${p.apellidos}, ${p.nombres}`), el("br"),
+              el("small", {}, [p.dni && "DNI " + p.dni, p.telefono].filter(Boolean).join(" · ") || "Sin datos de contacto")),
+            p.diabetes === "Sí" ? el("span", { class: "tag warn" }, "Diabético") : null
+          )) : [el("p", { class: "empty" }, patients.length ? "Sin resultados." : "Aún no hay pacientes. Use «+ Nuevo paciente».")])
+      );
+    }
+
+    /* ---------- Formulario de paciente ---------- */
+    function openForm(p) {
+      const form = $("#patient-form");
+      form.reset();
+      form.elements.id.value = p ? p.id : "";
+      if (p) Object.keys(p).forEach((k) => form.elements[k] && k !== "id" && (form.elements[k].value = p[k]));
+      $("#form-title").textContent = p ? "Editar paciente" : "Nuevo paciente";
+      show("view-form");
+      form.elements.nombres.focus();
+    }
+
+    $("#patient-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const btn = ev.target.querySelector("[type=submit]");
+      busy(btn, async () => {
+        const id = await api("savePatient", formData(ev.target));
+        toast("Paciente guardado");
+        await loadList();
+        await openPatient(id);
+      });
+    });
+
+    /* ---------- Ficha ---------- */
+    async function openPatient(id) {
+      try {
+        current = await api("getPatient", id);
+      } catch (e) { toast(e.message, true); return; }
+      renderPatient();
+      show("view-patient");
+    }
+
+    function renderPatient() {
+      const { paciente: p, historias, documentos } = current;
+      $("#p-name").textContent = `${p.nombres} ${p.apellidos}`;
+      $("#p-meta").textContent = [p.dni && "DNI " + p.dni, age(p.fechaNacimiento), p.telefono, "Registrado " + p.fechaRegistro]
+        .filter(Boolean).join(" · ");
+
+      $("#p-alerts").replaceChildren(
+        ...[p.diabetes === "Sí" && el("span", { class: "tag warn" }, "Diabético"),
+          p.hipertension === "Sí" && el("span", { class: "tag warn" }, "Hipertenso"),
+          p.alergias && el("span", { class: "tag warn" }, "Alergias: " + p.alergias)].filter(Boolean)
+      );
+
+      const labels = { nombres: "Nombres", apellidos: "Apellidos", dni: "DNI", fechaNacimiento: "Nacimiento", sexo: "Sexo",
+        telefono: "Teléfono", email: "Correo", direccion: "Dirección", diabetes: "Diabetes", hipertension: "Hipertensión",
+        alergias: "Alergias", medicamentos: "Medicamentos", antecedentes: "Otros antecedentes" };
+      $("#p-data").replaceChildren(...Object.entries(labels).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, p[k] || "—")]));
+
+      const hl = { evaluacion: "Evaluación", diagnostico: "Diagnóstico", tratamiento: "Tratamiento", indicaciones: "Indicaciones", proximoControl: "Próximo control" };
+      $("#history-list").replaceChildren(
+        ...(historias.length ? historias.map((h) =>
+          el("article", { class: "card entry" },
+            el("h3", {}, `${h.fecha} · ${h.motivo}`),
+            el("p", { class: "meta" }, [h.profesional, "registrado " + h.registradoEl].filter(Boolean).join(" · ")),
+            el("dl", {}, Object.entries(hl).filter(([k]) => h[k]).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, h[k])]))
+          )) : [el("p", { class: "empty" }, "Sin atenciones registradas.")])
+      );
+
+      $("#doc-list").replaceChildren(
+        ...(documentos.length ? documentos.map((d) =>
+          el("a", { class: "row", href: d.url, target: "_blank", rel: "noopener" },
+            el("span", {}, el("strong", {}, d.nombre), el("br"), el("small", {}, [d.descripcion, d.fecha].filter(Boolean).join(" · "))),
+            el("span", { class: "tag" }, d.tipo === "application/pdf" ? "PDF" : "Imagen")
+          )) : [el("p", { class: "empty" }, "Sin documentos.")])
+      );
+
+      const hf = $("#history-form");
+      hf.reset();
+      hf.elements.fecha.value = today();
+      $("#new-history").open = historias.length === 0;
+      $("#doc-form").reset();
+    }
+
+    document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+      document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+      document.querySelectorAll("[data-panel]").forEach((pnl) => (pnl.hidden = pnl.dataset.panel !== b.dataset.tab));
+    }));
+
+    $("#history-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      busy(ev.target.querySelector("[type=submit]"), async () => {
+        await api("addHistory", current.paciente.id, formData(ev.target));
+        toast("Atención guardada");
+        await openPatient(current.paciente.id);
+      });
+    });
+
+    $("#doc-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const form = ev.target;
+      const file = form.elements.file.files[0];
+      if (!file) return;
+      if (file.size > 10 * 1024 * 1024) { toast("El archivo supera los 10 MB.", true); return; }
+      busy(form.querySelector("[type=submit]"), async () => {
+        const base64 = await new Promise((resolve, reject) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result).split(",")[1]);
+          r.onerror = () => reject(new Error("No se pudo leer el archivo."));
+          r.readAsDataURL(file);
+        });
+        toast("Subiendo…");
+        await api("uploadDocument", current.paciente.id, {
+          name: file.name, mimeType: file.type, base64, descripcion: form.elements.descripcion.value
+        });
+        toast("Documento subido");
+        await openPatient(current.paciente.id);
+      });
+    });
+
+    /* ---------- Inventario ---------- */
+    let products = [];
+    let currentProduct = null;
+    const money = (n) => "S/ " + (Number(n) || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const isLow = (p) => p.activo !== "No" && p.stock <= p.stockMinimo;
+
+    async function loadProducts() {
+      try {
+        products = await api("listProducts");
+        renderProducts();
+      } catch (e) {
+        $("#product-list").replaceChildren(el("p", { class: "empty" }, "No se pudo cargar: " + e.message));
+      }
+    }
+
+    function stockTag(p) {
+      if (p.activo === "No") return el("span", { class: "tag" }, "Inactivo");
+      if (p.stock <= 0) return el("span", { class: "tag warn" }, "Agotado");
+      if (isLow(p)) return el("span", { class: "tag warn" }, "Por reponer");
+      return el("span", { class: "tag ok" }, "OK");
+    }
+
+    function renderProducts() {
+      const active = products.filter((p) => p.activo !== "No");
+      $("#t-count").textContent = active.length;
+      $("#t-low").textContent = active.filter(isLow).length;
+      $("#t-value").textContent = money(active.reduce((s, p) => s + p.stock * p.precio, 0));
+
+      const q = $("#inv-search").value.trim().toLowerCase();
+      const onlyLow = $("#inv-filter").value === "low";
+      const items = products
+        .filter((p) => (!q || (p.nombre + " " + p.categoria).toLowerCase().includes(q)) && (!onlyLow || isLow(p)))
+        // Primero lo que hay que reponer, luego por nombre; inactivos al final.
+        .sort((a, b) => (a.activo === "No") - (b.activo === "No") || isLow(b) - isLow(a) || a.nombre.localeCompare(b.nombre, "es"));
+
+      $("#product-list").replaceChildren(
+        ...(items.length ? items.map((p) =>
+          el("button", { class: "row", type: "button", onclick: () => openProduct(p.id) },
+            el("span", {}, el("strong", {}, p.nombre), el("br"),
+              el("small", {}, [p.categoria, "mín. " + p.stockMinimo, p.precio ? "venta " + money(p.precio) : ""].filter(Boolean).join(" · "))),
+            el("span", { class: "stock" }, el("b", {}, String(p.stock)), " ", el("small", {}, p.unidad || ""), el("br"), stockTag(p))
+          )) : [el("p", { class: "empty" }, products.length ? "Sin resultados." : "Aún no hay productos. Use «+ Nuevo producto».")])
+      );
+    }
+
+    async function openProduct(id) {
+      const form = $("#product-form");
+      form.reset();
+      currentProduct = id ? products.find((p) => p.id === id) : null;
+      const p = currentProduct;
+      form.elements.id.value = p ? p.id : "";
+      if (p) PRODUCT_KEYS.forEach((k) => (form.elements[k].value = p[k] ?? ""));
+      $("#prod-title").textContent = p ? p.nombre : "Nuevo producto";
+      $("#initial-stock-field").hidden = !!p;
+      $("#movement-card").hidden = !p;
+      $("#history-card").hidden = !p;
+      if (p) {
+        $("#prod-stock").textContent = `${p.stock} ${p.unidad || ""}`;
+        $("#movement-form").reset();
+        $("#mov-list").replaceChildren(el("tr", {}, el("td", { colspan: "5" }, "Cargando…")));
+      }
+      show("view-product");
+      if (!p) { form.elements.nombre.focus(); return; }
+
+      try {
+        const movs = await api("listMovements", p.id);
+        const labels = { entrada: "+ Entrada", salida: "− Salida", ajuste: "= Ajuste" };
+        $("#mov-list").replaceChildren(...(movs.length ? movs.map((m) => el("tr", {},
+          el("td", {}, m.fecha), el("td", {}, labels[m.tipo] || m.tipo), el("td", { class: "num" }, m.cantidad),
+          el("td", { class: "num" }, `${m.stockAnterior} → ${m.stockNuevo}`), el("td", {}, m.motivo || "—")
+        )) : [el("tr", {}, el("td", { colspan: "5" }, "Sin movimientos."))]));
+      } catch (e) { toast(e.message, true); }
+    }
+    const PRODUCT_KEYS = ["nombre", "categoria", "unidad", "stockMinimo", "costo", "precio", "notas", "activo"];
+
+    $("#product-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      busy(ev.target.querySelector("[type=submit]"), async () => {
+        const id = await api("saveProduct", formData(ev.target));
+        toast("Producto guardado");
+        await loadProducts();
+        await openProduct(id);
+      });
+    });
+
+    $("#movement-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      busy(ev.target.querySelector("[type=submit]"), async () => {
+        const stock = await api("addMovement", currentProduct.id, formData(ev.target));
+        toast(`Movimiento registrado. Stock: ${stock}`);
+        await loadProducts();
+        await openProduct(currentProduct.id);
+      });
+    });
+
+    // Carga rápida: nombre, cantidad y valor. El resto queda con valores por defecto.
+    $("#quick-add").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const form = ev.target;
+      busy(form.querySelector("[type=submit]"), async () => {
+        const d = formData(form);
+        await api("saveProduct", { ...d, categoria: "Productos de venta", unidad: "unidades", stockMinimo: 1, costo: 0, activo: "Sí", notas: "" });
+        toast(`Agregado: ${d.nombre.trim()}`);
+        form.reset();
+        await loadProducts();
+        form.elements.nombre.focus();
+      });
+    });
+
+    $("#btn-new-product").addEventListener("click", () => openProduct(null));
+    $("#product-back").addEventListener("click", () => show("view-inventory"));
+    $("#inv-search").addEventListener("input", renderProducts);
+    $("#inv-filter").addEventListener("change", renderProducts);
+
+    /* ---------- Navegación ---------- */
+    document.querySelectorAll(".topnav button").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.go === "inventario") { show("view-inventory"); loadProducts(); }
+      else { show("view-list"); loadList(); }
+    }));
+    $("#btn-new").addEventListener("click", () => openForm(null));
+    $("#btn-edit").addEventListener("click", () => openForm(current.paciente));
+    $("#search").addEventListener("input", renderList);
+    $("#patient-back").addEventListener("click", () => show("view-list"));
+    $("#form-back").addEventListener("click", () => (current && $("#patient-form").elements.id.value ? show("view-patient") : show("view-list")));
+
+    if (PREVIEW) {
+      document.querySelector(".badge").textContent = "Vista previa · datos de ejemplo";
+    }
+    loadList();
+  </script>
+</body>
+</html>

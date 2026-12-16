@@ -1,0 +1,88 @@
+# Edelweiss: configuración con Google (versión de prueba)
+
+Todo se hace con **la cuenta Gmail del consultorio: `edelweisspodologiayesteticaspa@gmail.com`**
+(sin tildes: Gmail no las admite). Antes de empezar, active la
+**verificación en 2 pasos** en esa cuenta (myaccount.google.com > Seguridad).
+Esa cuenta protege las historias clínicas.
+
+> ⚠️ Esta es una versión de prueba: úsela con **pacientes ficticios** hasta aprobar la
+> versión definitiva (Supabase). Las historias clínicas son datos de salud protegidos
+> por la Ley 29733.
+
+---
+
+## 1. Reservas en línea (Agenda de citas de Google Calendar)
+
+1. Entre a calendar.google.com > **Crear** > **Agenda de citas**.
+2. Configure:
+   - Título: «Atención podológica», duración (ej. 45 min).
+   - **Disponibilidad general**: días y horas de atención.
+   - **Período de reserva**: con cuánta anticipación mínima se puede reservar y hasta cuántos días adelante.
+   - **Citas reservadas**: tiempo de descanso entre citas y máximo de citas por día.
+   - **Formulario de reserva**: además de nombre y correo, agregue *Teléfono/WhatsApp* y
+     una pregunta *«¿Qué le molesta?»*.
+3. Guarde. Luego **Compartir** > **Insertar en el sitio web** > **Calendario intercalado** y copie
+   la dirección que está dentro de `src="..."`. Empieza con
+   `https://calendar.google.com/calendar/appointments/schedules/...`.
+4. En `index.html` péguela en `data-booking-url=""` (busque `calendar-embed`).
+
+**Título de las citas en el calendario.** Google titula cada reserva como
+«Atención podológica (Nombre)». Para que aparezca como **«Cita: Nombre»**, después de instalar
+el panel (sección 2) elija en Apps Script la función **activarRenombrarCitas** y pulse **Ejecutar**
+una sola vez, aceptando el permiso de Calendar. Desde ahí, cada reserva nueva se renombra en
+5 minutos o menos. Si cambia el título de la agenda, cambie también `BOOKING_TITLE` en Code.gs.
+
+Cada reserva aparece sola en el Google Calendar del consultorio, con aviso en el celular.
+Los horarios ocupados se bloquean y la persona que reservó recibe un correo de confirmación.
+Las citas que lleguen por **WhatsApp** hay que agregarlas a mano en el calendario,
+para que ese horario no quede libre en la web.
+
+## 2. Panel de administración (pacientes e historia clínica)
+
+1. En drive.google.com cree una **hoja de cálculo** llamada «Edelweiss – Pacientes (PRUEBA)».
+2. En la hoja: **Extensiones** > **Apps Script**.
+3. Borre el contenido de `Código.gs` y pegue el de **Code.gs**.
+4. Con **+** > **HTML** cree un archivo llamado exactamente **Index** y pegue el contenido de **Index.html**.
+5. Guarde. Arriba elija la función **setup** y pulse **Ejecutar**.
+   Google pedirá permisos. Si aparece «Google no ha verificado esta app», es normal porque
+   el script es suyo: **Configuración avanzada** > **Ir a … (no seguro)** > **Permitir**.
+   Esto crea las pestañas de la hoja y la carpeta de Drive «Edelweiss - Historias clínicas».
+6. **Implementar** > **Nueva implementación** > tipo **Aplicación web**:
+   - Ejecutar como: **Yo**
+   - Quién tiene acceso: **Solo yo**
+7. Copie la URL de la aplicación web (termina en `/exec`) y péguela en `index.html`, en el
+   `href=""` del enlace `admin-link` (pie de página). El enlace aparecerá solo en ese momento.
+
+### Cómo se usa
+- **Pacientes**: buscar, crear y editar datos y antecedentes (diabetes, alergias, medicamentos).
+- **Historia clínica**: cada atención con fecha, motivo, evaluación, diagnóstico, tratamiento,
+  indicaciones y próximo control. Las atenciones no se editan ni se borran: se agrega otra.
+- **Documentos**: subir PDF o fotos (máx. 10 MB). Se guardan en una carpeta privada de Drive
+  para cada paciente.
+- **Inventario**: productos con categoría, unidad, stock mínimo, costo y precio de venta.
+  El stock cambia solo con movimientos (**+ Entrada**, **− Salida**, **= Ajuste** por conteo),
+  y cada movimiento queda en el historial. Los productos que llegan al mínimo aparecen como «Por reponer».
+- La pestaña **registro** de la hoja anota quién hizo cada cambio y cuándo.
+
+### Cargar los productos iniciales
+Una vez instalado el panel, elija la función **cargarProductosIniciales** y pulse **Ejecutar**.
+Crea los productos de la lista `INITIAL_PRODUCTS` (en Code.gs) que todavía no existan. Si se
+ejecuta dos veces, no los duplica. Después ajuste cantidades, costos y precios desde el panel.
+
+### Vista previa sin Google
+Si abre `Index.html` directamente en el navegador, funciona en **modo vista previa** con datos
+de ejemplo que se borran al recargar la página. Sirve para revisar el diseño. Dentro de
+Apps Script ese modo no se activa.
+
+### Si ya había instalado una versión anterior
+Vuelva a ejecutar **setup** una vez para crear las pestañas nuevas (`productos`, `movimientos`).
+No borra ni cambia lo que ya existe.
+
+### Si cambia el código
+Después de pegar una versión nueva: **Implementar** > **Gestionar implementaciones** > editar (lápiz)
+> Versión: **Nueva versión** > Implementar. La URL no cambia.
+
+### Seguridad
+- Solo entra quien inicie sesión con la cuenta del consultorio. Además, el script revisa la
+  lista `ADMIN_EMAILS` (Apps Script > Configuración del proyecto > Propiedades del script).
+- No comparta la hoja ni la carpeta de Drive con nadie.
