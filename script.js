@@ -22,10 +22,8 @@ document.querySelector(".theme-toggle").addEventListener("click", () => {
 
 // El tema oscuro guardado se aplica en un script al inicio del <body>, para evitar el destello claro.
 
-// --- Pie de página: año y acceso de administración (solo si tiene URL) ---
+// --- Pie de página ---
 document.querySelector("#year").textContent = new Date().getFullYear();
-const adminLink = document.querySelector("#admin-link");
-if (adminLink.getAttribute("href")) adminLink.hidden = false;
 
 // --- Reserva: pestañas "Agendar en línea" / "Por WhatsApp" ---
 const tabs = Array.from(document.querySelectorAll(".booking-tab"));

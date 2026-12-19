@@ -50,8 +50,9 @@ para que ese horario no quede libre en la web.
 6. **Implementar** > **Nueva implementación** > tipo **Aplicación web**:
    - Ejecutar como: **Yo**
    - Quién tiene acceso: **Solo yo**
-7. Copie la URL de la aplicación web (termina en `/exec`) y péguela en `index.html`, en el
-   `href=""` del enlace `admin-link` (pie de página). El enlace aparecerá solo en ese momento.
+7. Copie la URL de la aplicación web (termina en `/exec`) y guárdela como marcador privado
+   en el navegador de la cuenta del consultorio. Abra el panel directamente desde ese marcador;
+   no agregue la URL al sitio web ni la comparta con pacientes.
 
 ### Cómo se usa
 - **Pacientes**: buscar, crear y editar datos y antecedentes (diabetes, alergias, medicamentos).
@@ -80,7 +81,7 @@ No borra ni cambia lo que ya existe.
 
 ### Si cambia el código
 Después de pegar una versión nueva: **Implementar** > **Gestionar implementaciones** > editar (lápiz)
-> Versión: **Nueva versión** > Implementar. La URL no cambia.
+> Versión: **Nueva versión** > Implementar. La URL no cambia; siga accediendo desde su marcador privado.
 
 ### Seguridad
 - Solo entra quien inicie sesión con la cuenta del consultorio. Además, el script revisa la
