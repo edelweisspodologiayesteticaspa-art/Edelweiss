@@ -46,6 +46,12 @@
     .entry h3 { margin:0; font-size:16px; }
     .entry .meta { color:#5b6670; font-size:13px; margin:2px 0 10px; }
     .entry dl { grid-template-columns:150px 1fr; }
+    .instruction-picker { border:1px solid var(--border); border-radius:10px; background:#fff; }
+    .instruction-picker summary { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; padding:10px 12px; cursor:pointer; color:var(--primary); font-size:13px; font-weight:700; }
+    .instruction-picker summary small { color:#5b6670; font-size:12px; font-weight:500; text-align:right; }
+    .instruction-options { display:grid; gap:2px; max-height:280px; overflow-y:auto; padding:8px 12px 12px; border-top:1px solid var(--border); }
+    .instruction-options label { flex-direction:row; align-items:flex-start; gap:8px; padding:6px 0; color:var(--ink); font-size:13px; font-weight:500; line-height:1.4; }
+    .instruction-options input { width:18px; min-height:18px; padding:0; margin:1px 0 0; flex:0 0 auto; }
     .empty { padding:24px; text-align:center; color:#5b6670; }
     .topnav { margin-left:auto; display:flex; gap:4px; }
     .topnav button { min-height:38px; padding:0 14px; border:0; border-radius:999px; background:transparent; color:rgba(255,255,255,.8); font:inherit; font-weight:700; cursor:pointer; }
@@ -148,7 +154,22 @@
             <label class="full">Evaluación / examen del pie<textarea name="evaluacion"></textarea></label>
             <label class="full">Diagnóstico<textarea name="diagnostico"></textarea></label>
             <label class="full">Tratamiento realizado *<textarea name="tratamiento" required></textarea></label>
-            <label class="full">Indicaciones para casa<textarea name="indicaciones"></textarea></label>
+            <details id="home-instructions" class="instruction-picker full">
+              <summary><span>Indicaciones para casa</span><small id="home-instruction-count">Selecciona una o más opciones</small></summary>
+              <div class="instruction-options" role="group" aria-label="Indicaciones para casa">
+                <label><input name="homeInstruction" type="checkbox" value="Terbiderm 8% gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.">Terbiderm 8% gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Terbinafina 8% + urea 10% gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.">Terbinafina 8% + urea 10% gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Amorolderm gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.">Amorolderm gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Amorolfina 8% + ácido undecilénico gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.">Amorolfina 8% + ácido undecilénico gotas: aplicar dos gotas en el primer dedo y una en el resto, mañana y noche.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Talco antimicótico en polvo: aplicar al calzado antes de usarlo.">Talco antimicótico en polvo: aplicar al calzado antes de usarlo.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Desinfectante de calzado: aplicar al calzado cuando lo retires y dejar cerca.">Desinfectante de calzado: aplicar al calzado cuando lo retires y dejar cerca.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Fungiderm: aplicar en las noches solamente entre los dedos y la planta del pie.">Fungiderm: aplicar en las noches solamente entre los dedos y la planta del pie.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Fungoderm: aplicar en las noches solamente entre los dedos y la planta del pie.">Fungoderm: aplicar en las noches solamente entre los dedos y la planta del pie.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Mupiderm: aplicar mañana y noche, previa limpieza.">Mupiderm: aplicar mañana y noche, previa limpieza.</label>
+                <label><input name="homeInstruction" type="checkbox" value="Cicafort: aplicar mañana y noche, previa limpieza.">Cicafort: aplicar mañana y noche, previa limpieza.</label>
+              </div>
+            </details>
+            <input type="hidden" name="indicaciones">
             <label>Próximo control<input name="proximoControl" type="date"></label>
             <div class="actions full"><button class="btn primary" type="submit">Guardar atención</button></div>
           </form>
@@ -159,9 +180,17 @@
 
       <div data-panel="docs" hidden>
         <form id="doc-form" class="card grid">
-          <label class="full">Archivo (PDF o imagen, máx. 10 MB) *<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
-          <label class="full">Descripción<input name="descripcion" placeholder="Ej: ficha escaneada, foto antes del tratamiento, receta"></label>
-          <div class="actions full"><button class="btn primary" type="submit">Subir documento</button></div>
+          <label>Tipo de archivo
+            <select name="momento">
+              <option value="documento">Documento general</option>
+              <option value="antes">Foto del antes</option>
+              <option value="despues">Foto del después</option>
+            </select>
+          </label>
+          <label>Archivo (PDF o imagen, máx. 10 MB) *<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
+          <label class="full">Caso o descripción<input name="descripcion" placeholder="Ej: uña encarnada, pie derecho"></label>
+          <p class="muted full">Para comparar, sube una foto del antes y otra del después usando la misma descripción del caso.</p>
+          <div class="actions full"><button class="btn primary" type="submit">Subir archivo</button></div>
         </form>
         <div id="doc-list" class="list"></div>
       </div>
@@ -319,7 +348,7 @@
           const rec = { ...d, id: uid(), fechaRegistro: now() }; db.pacientes.push(rec); return rec.id;
         },
         addHistory: (pid, d) => { db.historias.push({ ...d, id: uid(), pacienteId: pid, registradoPor: user, registradoEl: now() }); return true; },
-        uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, url: "#" }); return true; },
+        uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, momento: f.momento, url: "#" }); return true; },
         listProducts: () => db.productos,
         saveProduct: (d) => {
           if (!d.nombre) throw new Error("El nombre del producto es obligatorio.");
@@ -375,6 +404,17 @@
     function formData(form) {
       return Object.fromEntries(new FormData(form).entries());
     }
+
+    function syncHomeInstructions() {
+      const selected = Array.from($("#home-instructions").querySelectorAll('input[name="homeInstruction"]:checked'))
+        .map((input) => input.value);
+      $("#history-form").elements.indicaciones.value = selected.join("\n");
+      $("#home-instruction-count").textContent = selected.length
+        ? `${selected.length} seleccionada${selected.length === 1 ? "" : "s"}`
+        : "Selecciona una o más opciones";
+    }
+
+    $("#home-instructions").addEventListener("change", syncHomeInstructions);
 
     function age(dateStr) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr || "")) return "";
@@ -473,16 +513,18 @@
           )) : [el("p", { class: "empty" }, "Sin atenciones registradas.")])
       );
 
+      const stageLabels = { antes: "ANTES", despues: "DESPUÉS" };
       $("#doc-list").replaceChildren(
         ...(documentos.length ? documentos.map((d) =>
           el("a", { class: "row", href: d.url, target: "_blank", rel: "noopener" },
             el("span", {}, el("strong", {}, d.nombre), el("br"), el("small", {}, [d.descripcion, d.fecha].filter(Boolean).join(" · "))),
-            el("span", { class: "tag" }, d.tipo === "application/pdf" ? "PDF" : "Imagen")
+            el("span", { class: "tag" }, stageLabels[d.momento] || (d.tipo === "application/pdf" ? "PDF" : "Imagen"))
           )) : [el("p", { class: "empty" }, "Sin documentos.")])
       );
 
       const hf = $("#history-form");
       hf.reset();
+      syncHomeInstructions();
       hf.elements.fecha.value = today();
       $("#new-history").open = historias.length === 0;
       $("#doc-form").reset();
@@ -506,8 +548,16 @@
       ev.preventDefault();
       const form = ev.target;
       const file = form.elements.file.files[0];
+      const momento = form.elements.momento.value;
       if (!file) return;
       if (file.size > 10 * 1024 * 1024) { toast("El archivo supera los 10 MB.", true); return; }
+      if (momento !== "documento" && !file.type.startsWith("image/")) {
+        toast("Las fotos del antes y después deben ser imágenes.", true); return;
+      }
+      const descripcion = form.elements.descripcion.value.trim();
+      if (momento !== "documento" && !descripcion) {
+        toast("Indica el caso o tratamiento para identificar las fotos.", true); return;
+      }
       busy(form.querySelector("[type=submit]"), async () => {
         const base64 = await new Promise((resolve, reject) => {
           const r = new FileReader();
@@ -517,9 +567,10 @@
         });
         toast("Subiendo…");
         await api("uploadDocument", current.paciente.id, {
-          name: file.name, mimeType: file.type, base64, descripcion: form.elements.descripcion.value
+          name: file.name, mimeType: file.type, base64, descripcion: descripcion, momento: momento
         });
-        toast("Documento subido");
+        toast("Archivo subido");
+        form.reset();
         await openPatient(current.paciente.id);
       });
     });

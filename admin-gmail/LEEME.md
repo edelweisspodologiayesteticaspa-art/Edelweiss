@@ -57,9 +57,11 @@ para que ese horario no quede libre en la web.
 ### Cómo se usa
 - **Pacientes**: buscar, crear y editar datos y antecedentes (diabetes, alergias, medicamentos).
 - **Historia clínica**: cada atención con fecha, motivo, evaluación, diagnóstico, tratamiento,
-  indicaciones y próximo control. Las atenciones no se editan ni se borran: se agrega otra.
-- **Documentos**: subir PDF o fotos (máx. 10 MB). Se guardan en una carpeta privada de Drive
-  para cada paciente.
+  indicaciones para casa (selección múltiple) y próximo control. Las atenciones no se editan ni se
+  borran: se agrega otra.
+- **Documentos y fotos del caso**: subir PDF o fotos (máx. 10 MB) a la carpeta privada de Drive
+  de cada paciente. Para fotos clínicas, elija **Foto del antes** o **Foto del después** e indique
+  el caso o tratamiento con la misma descripción en ambas para identificarlas y compararlas.
 - **Inventario**: productos con categoría, unidad, stock mínimo, costo y precio de venta.
   El stock cambia solo con movimientos (**+ Entrada**, **− Salida**, **= Ajuste** por conteo),
   y cada movimiento queda en el historial. Los productos que llegan al mínimo aparecen como «Por reponer».
@@ -76,8 +78,8 @@ de ejemplo que se borran al recargar la página. Sirve para revisar el diseño. 
 Apps Script ese modo no se activa.
 
 ### Si ya había instalado una versión anterior
-Vuelva a ejecutar **setup** una vez para crear las pestañas nuevas (`productos`, `movimientos`).
-No borra ni cambia lo que ya existe.
+Vuelva a ejecutar **setup** una vez para crear las pestañas nuevas (`productos`, `movimientos`) y la
+columna `momento` de los documentos. No borra ni cambia lo que ya existe.
 
 ### Si cambia el código
 Después de pegar una versión nueva: **Implementar** > **Gestionar implementaciones** > editar (lápiz)

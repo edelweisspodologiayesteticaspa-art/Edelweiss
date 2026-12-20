@@ -11,7 +11,7 @@ const SHEETS = {
     'direccion', 'diabetes', 'hipertension', 'alergias', 'medicamentos', 'antecedentes', 'carpetaId'],
   historias: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
     'proximoControl', 'profesional', 'registradoPor', 'registradoEl'],
-  documentos: ['id', 'pacienteId', 'fecha', 'nombre', 'tipo', 'descripcion', 'archivoId', 'url', 'subidoPor'],
+  documentos: ['id', 'pacienteId', 'fecha', 'nombre', 'tipo', 'descripcion', 'archivoId', 'url', 'subidoPor', 'momento'],
   productos: ['id', 'nombre', 'categoria', 'unidad', 'stock', 'stockMinimo', 'costo', 'precio', 'notas', 'activo', 'creadoEl'],
   movimientos: ['id', 'productoId', 'fecha', 'tipo', 'cantidad', 'stockAnterior', 'stockNuevo', 'motivo', 'usuario'],
   registro: ['fecha', 'usuario', 'accion', 'pacienteId', 'detalle']
@@ -28,6 +28,7 @@ const HISTORY_FIELDS = ['fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratami
 const ROOT_FOLDER_NAME = 'Edelweiss - Historias clínicas';
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
+const DOCUMENT_STAGES = ['documento', 'antes', 'despues'];
 
 /* ---------- Instalación (ejecutar una vez desde el editor) ---------- */
 
@@ -140,6 +141,15 @@ function uploadDocument(pacienteId, file) {
   const p = findPatient_(pacienteId);
   if (!file || !file.base64 || !file.name) throw new Error('No se recibió el archivo.');
   if (ALLOWED_TYPES.indexOf(file.mimeType) === -1) throw new Error('Solo se aceptan PDF o imágenes (JPG, PNG, WEBP, HEIC).');
+  const momento = String(file.momento || 'documento').toLowerCase();
+  if (DOCUMENT_STAGES.indexOf(momento) === -1) throw new Error('Selecciona un tipo de archivo válido.');
+  if (momento !== 'documento' && file.mimeType.indexOf('image/') !== 0) {
+    throw new Error('Las fotos del antes y después deben ser imágenes.');
+  }
+  const descripcion = String(file.descripcion || '').trim().slice(0, 500);
+  if (momento !== 'documento' && !descripcion) {
+    throw new Error('Indica el caso o tratamiento para identificar las fotos.');
+  }
 
   const bytes = Utilities.base64Decode(file.base64);
   if (bytes.length > MAX_FILE_BYTES) throw new Error('El archivo supera los 10 MB.');
@@ -149,7 +159,7 @@ function uploadDocument(pacienteId, file) {
     const created = folder.createFile(Utilities.newBlob(bytes, file.mimeType, String(file.name).slice(0, 200)));
     const rec = {
       id: Utilities.getUuid(), pacienteId: pacienteId, fecha: now_(), nombre: created.getName(),
-      tipo: file.mimeType, descripcion: String(file.descripcion || '').slice(0, 500),
+      tipo: file.mimeType, descripcion: descripcion, momento: momento,
       archivoId: created.getId(), url: created.getUrl(), subidoPor: email
     };
     sheet_('documentos').appendRow(toRow_('documentos', rec));
