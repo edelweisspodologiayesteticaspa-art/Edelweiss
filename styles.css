@@ -109,7 +109,6 @@ body.dark .section h2, body.dark .booking h2, body.dark .faq h2, body.dark .gall
 .service-grid { margin-top: 42px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
 .service-card { grid-column: span 2; display: flex; flex-direction: column; min-height: 290px; padding: 28px; border: 1px solid var(--border); border-top: 7px solid var(--accent); border-radius: 18px; background: var(--surface); box-shadow: 0 12px 34px rgba(28,68,54,.07); }
 .service-card.lower-card { grid-column: span 2; }
-.service-card.lower-card:nth-child(4) { grid-column: 2 / span 2; }
 .price-pill { align-self: flex-start; padding: 5px 12px; border-radius: 999px; background: var(--soft); color: var(--primary); font-size: 13px; font-weight: 700; }
 body.dark .price-pill { color: #E3D2B0; }
 .service-card h3 { margin-top: 24px; color: var(--primary); font-family: "Public Sans", sans-serif; font-size: 20px; }
@@ -132,6 +131,22 @@ body.dark .service-card h3 { color: #E3D2B0; }
 .calendar-embed iframe { display: block; width: 100%; height: 680px; border: 0; }
 .booking-form { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 32px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: 0 12px 34px rgba(28,68,54,.07); }
 .form-field { display: flex; flex-direction: column; gap: 8px; }
+.chip-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.chip-group legend { margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--primary); }
+body.dark .chip-group legend { color: #E3D2B0; }
+.days { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: thin; }
+.slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.chip { min-height: 48px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; transition: border-color .15s, background .15s; }
+.chip:hover { border-color: var(--primary); }
+.chip[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: #fff; }
+.chip.day { flex: 0 0 64px; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; }
+.chip.day b { font-size: 20px; line-height: 1; }
+.chip.day small { font-size: 12px; font-weight: 500; opacity: .75; text-transform: capitalize; }
+.wa-summary { grid-column: 1 / -1; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--soft); font-weight: 600; color: var(--primary); }
+body.dark .wa-summary { color: #E3D2B0; }
+.calendar-fallback { text-align: center; font-size: 14px; }
+.calendar-fallback a { color: var(--primary); font-weight: 700; }
+body.dark .calendar-fallback a { color: #E3D2B0; }
 .form-field.full { grid-column: 1 / -1; }
 .form-field label { font-size: 14px; font-weight: 700; color: var(--primary); }
 body.dark .form-field label { color: #E3D2B0; }

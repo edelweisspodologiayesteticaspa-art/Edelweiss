@@ -163,6 +163,20 @@
             <a class="card-button" href="#reservar" data-service="Atención podológica completa">Agendar cita</a>
             <a class="card-button card-button-wa" href="#reservar" data-booking="wa">Reservar por WhatsApp</a>
           </article>
+          <article class="service-card lower-card">
+            <span class="price-pill">Consultar</span>
+            <h3>Limpieza facial personalizada</h3>
+            <p>Cuide su rostro con un tratamiento personalizado y complementario a su caso (acné, rosácea, manchas).</p>
+            <a class="card-button" href="#reservar" data-service="Limpieza facial personalizada">Agendar cita</a>
+            <a class="card-button card-button-wa" href="#reservar" data-booking="wa">Reservar por WhatsApp</a>
+          </article>
+          <article class="service-card lower-card">
+            <span class="price-pill">Consultar</span>
+            <h3>Eliminación de acrocordones</h3>
+            <p>Con un procedimiento sin dolor, sin marca y rápido.</p>
+            <a class="card-button" href="#reservar" data-service="Eliminación de acrocordones">Agendar cita</a>
+            <a class="card-button card-button-wa" href="#reservar" data-booking="wa">Reservar por WhatsApp</a>
+          </article>
         </div>
       </div>
     </section>
@@ -182,6 +196,7 @@
                Mientras esté vacía, la web muestra solo la reserva por WhatsApp. -->
           <div class="calendar-embed" id="calendar-embed" data-booking-url="https://calendar.google.com/calendar/appointments/schedules/AcZssZ2h--vBagLUVLOUQ3Jy6PVp0Ajqmr_mVlv6pJUjb0uxn_dVmoLerCXmP_wS3s-gOHjfbQdKDUVg?gv=true"></div>
           <p class="form-help">Recibirá la confirmación de su cita en su correo.</p>
+          <p class="calendar-fallback" id="calendar-fallback" hidden>¿No carga el calendario? <a id="calendar-open" href="#" target="_blank" rel="noopener">Ábralo en Google Calendar</a></p>
         </div>
 
         <div class="booking-panel" id="panel-wa" role="tabpanel" aria-labelledby="tab-wa" hidden>
@@ -195,30 +210,31 @@
               <option>Callos o durezas</option>
               <option>Pie diabético</option>
               <option>Atención podológica completa</option>
+              <option>Limpieza facial personalizada</option>
+              <option>Eliminación de acrocordones</option>
               <option>Otro</option>
             </select>
           </div>
-          <div class="form-field">
-            <label for="when">¿Para cuándo?</label>
-            <select id="when">
-              <option value="" selected disabled>Seleccione…</option>
-              <option>Hoy mismo, si se puede</option>
-              <option>Esta semana</option>
-              <option>La próxima semana</option>
-              <option>Solo estoy consultando</option>
-            </select>
-          </div>
-          <div class="form-field">
-            <label for="date">Día y hora que le conviene</label>
-            <input id="date" type="text" placeholder="Ej: martes por la tarde">
-          </div>
+          <fieldset class="form-field full chip-group">
+            <legend>¿Qué día le conviene?</legend>
+            <div class="days" id="wa-days"></div>
+          </fieldset>
+          <fieldset class="form-field full chip-group">
+            <legend>¿En qué horario?</legend>
+            <div class="slots" id="wa-slots">
+              <button type="button" class="chip" data-slot="Mañana" aria-pressed="false">Mañana</button>
+              <button type="button" class="chip" data-slot="Tarde" aria-pressed="false">Tarde</button>
+              <button type="button" class="chip" data-slot="Cualquier horario" aria-pressed="false">Cualquier horario</button>
+            </div>
+          </fieldset>
+          <p class="wa-summary full" id="wa-summary" aria-live="polite">Elija un día y un horario (opcional).</p>
           <div class="form-field full">
             <label for="name">Nombre y apellido *</label>
             <input id="name" type="text" required autocomplete="name" placeholder="Ej: María Pérez">
           </div>
           <button class="button button-primary form-submit" type="submit">Continuar por WhatsApp</button>
         </form>
-        <p class="form-help">No se envía a ningún correo: se abre su WhatsApp con el mensaje ya escrito.</p>
+        <p class="form-help">Se abre su WhatsApp con el mensaje ya escrito. Es una solicitud: le confirmamos la hora por WhatsApp.</p>
         </div>
       </div>
     </section>
