@@ -12,6 +12,8 @@
     .wrap { width:min(1000px, calc(100% - 32px)); margin-inline:auto; }
     .top { background:var(--primary); color:#fff; }
     .top .wrap { min-height:58px; display:flex; align-items:center; gap:12px; }
+    .admin-brand { display:flex; align-items:center; gap:10px; }
+    .admin-brand img { width:40px; height:40px; flex:0 0 40px; border-radius:50%; }
     .badge { padding:3px 10px; border-radius:999px; background:#ffdca0; color:#3b2a00; font-size:12px; font-weight:700; }
     main { padding:24px 0 60px; }
     .bar { display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; margin:12px 0 18px; }
@@ -46,6 +48,18 @@
     .entry h3 { margin:0; font-size:16px; }
     .entry .meta { color:#5b6670; font-size:13px; margin:2px 0 10px; }
     .entry dl { grid-template-columns:150px 1fr; }
+    .history-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+    .care-print { display:none; }
+    .care-print-header { display:flex; align-items:center; gap:12px; padding-bottom:16px; border-bottom:2px solid #285E4A; }
+    .care-print-logo { width:52px; height:52px; flex:0 0 52px; border-radius:50%; }
+    .care-print-brand { color:#285E4A; font-size:20px; font-weight:800; }
+    .care-print-subtitle { margin:0; color:#5b6670; font-size:13px; }
+    .care-print h1 { margin:22px 0 8px; color:#1E3A5F; font-size:24px; }
+    .care-print h2 { margin:18px 0 6px; color:#1E3A5F; font-size:15px; }
+    .care-print p { margin:4px 0; }
+    .care-print ul { margin:6px 0; padding-left:22px; }
+    .care-print li { margin:0 0 7px; white-space:pre-wrap; }
+    .care-print-disclaimer { margin-top:28px !important; padding-top:12px; border-top:1px solid #ccd2d0; color:#5b6670; font-size:12px; }
     .instruction-picker { border:1px solid var(--border); border-radius:10px; background:#fff; }
     .instruction-picker summary { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; padding:10px 12px; cursor:pointer; color:var(--primary); font-size:13px; font-weight:700; }
     .instruction-picker summary small { color:#5b6670; font-size:12px; font-weight:500; text-align:right; }
@@ -85,12 +99,23 @@
       dl, .entry dl { grid-template-columns:1fr; gap:2px; }
       dd { margin-bottom:8px; }
     }
+    @page { size:A4; margin:18mm; }
+    @media print {
+      body.printing-care { background:#fff !important; }
+      body.printing-care > *:not(#care-print) { display:none !important; }
+      body.printing-care #care-print { display:block !important; width:auto; color:#16212A; font:12pt/1.5 Arial,sans-serif; }
+      .care-print section { break-inside:avoid; }
+    }
   </style>
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <strong>Edelweiss</strong><span class="badge">Prueba</span>
+      <div class="admin-brand">
+        <img src="https://edelweisspodologiayesteticaspa-art.github.io/Edelweiss/favicon.svg" alt="">
+        <strong>Edelweiss podología y estética spa</strong>
+      </div>
+      <span class="badge">Prueba</span>
       <nav class="topnav" aria-label="Secciones">
         <button type="button" data-go="pacientes" aria-current="page">Pacientes</button>
         <button type="button" data-go="inventario">Inventario</button>
@@ -429,6 +454,79 @@
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
     }
 
+    function formatCareDate(value) {
+      if (!value) return "";
+      const date = new Date(value + "T00:00:00");
+      return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("es-PE", {
+        day: "numeric", month: "long", year: "numeric"
+      });
+    }
+
+    function printHistoryPdf(history) {
+      const patient = current.paciente;
+      const patientName = `${patient.nombres} ${patient.apellidos}`.trim();
+      const instructionItems = String(history.indicaciones || "").split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+      const existing = $("#care-print");
+      if (existing) existing.remove();
+
+      const section = (title, content) => content
+        ? el("section", {}, el("h2", {}, title), el("p", {}, content))
+        : null;
+      const printSheet = el("main", { id: "care-print", class: "care-print" },
+        el("header", { class: "care-print-header" },
+          el("img", {
+            class: "care-print-logo",
+            src: "https://edelweisspodologiayesteticaspa-art.github.io/Edelweiss/favicon.svg",
+            alt: "Logo de Edelweiss"
+          }),
+          el("div", {},
+            el("div", { class: "care-print-brand" }, "Edelweiss"),
+            el("p", { class: "care-print-subtitle" }, "Podología y estética spa")
+          )
+        ),
+        el("h1", {}, "Resumen informativo de atención"),
+        el("p", {}, el("strong", {}, "Paciente: "), patientName),
+        el("p", {}, el("strong", {}, "Fecha: "), formatCareDate(history.fecha)),
+        section("Motivo de atención", history.motivo),
+        section("Tratamiento realizado", history.tratamiento),
+        instructionItems.length ? el("section", {},
+          el("h2", {}, "Cuidados en casa"),
+          el("ul", {}, ...instructionItems.map((item) => el("li", {}, item)))
+        ) : null,
+        history.proximoControl
+          ? el("p", {}, el("strong", {}, "Próximo control: "), formatCareDate(history.proximoControl))
+          : null,
+        el("p", { class: "care-print-disclaimer" },
+          "Material informativo para recordar los cuidados conversados con el profesional. No es una receta médica ni reemplaza la orientación recibida en consulta."
+        )
+      );
+
+      document.body.append(printSheet);
+      const originalTitle = document.title;
+      document.title = `Edelweiss - Resumen informativo - ${patientName}`;
+      document.body.classList.add("printing-care");
+      const cleanup = () => {
+        document.body.classList.remove("printing-care");
+        document.title = originalTitle;
+        printSheet.remove();
+      };
+      window.addEventListener("afterprint", cleanup, { once: true });
+      window.requestAnimationFrame(() => window.print());
+    }
+
+    function openHistoryWhatsApp(history) {
+      const rawPhone = String(current.paciente.telefono || "").replace(/\D/g, "");
+      const phone = rawPhone.length === 9 ? "51" + rawPhone : rawPhone;
+      if (phone.length < 10 || phone.length > 15) {
+        toast("Registre un número de WhatsApp válido para el paciente.", true);
+        return;
+      }
+      const patientName = String(current.paciente.nombres || "").trim();
+      const message = `Hola${patientName ? " " + patientName : ""}, te compartimos el PDF con el resumen informativo de tu atención y los cuidados en casa. Este material no es una receta médica.`;
+      const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+
     /* ---------- Lista ---------- */
     async function loadList() {
       try {
@@ -509,7 +607,12 @@
           el("article", { class: "card entry" },
             el("h3", {}, `${h.fecha} · ${h.motivo}`),
             el("p", { class: "meta" }, [h.profesional, "registrado " + h.registradoEl].filter(Boolean).join(" · ")),
-            el("dl", {}, Object.entries(hl).filter(([k]) => h[k]).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, h[k])]))
+            el("dl", {}, Object.entries(hl).filter(([k]) => h[k]).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, h[k])])),
+            el("div", { class: "history-actions" },
+              el("button", { class: "btn", type: "button", onclick: () => printHistoryPdf(h) }, "Imprimir / guardar PDF"),
+              el("button", { class: "btn primary", type: "button", onclick: () => openHistoryWhatsApp(h) }, "Abrir WhatsApp")
+            ),
+            el("p", { class: "muted" }, "Guarde el PDF y adjúntelo manualmente en WhatsApp; el enlace no envía ni adjunta archivos.")
           )) : [el("p", { class: "empty" }, "Sin atenciones registradas.")])
       );
 
