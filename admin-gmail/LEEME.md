@@ -59,19 +59,22 @@ para que ese horario no quede libre en la web.
 - **Historia clínica**: cada atención con fecha, motivo, evaluación, diagnóstico, tratamiento,
   indicaciones para casa (selección múltiple) y próximo control. Las atenciones no se editan ni se
   borran: se agrega otra. Cada atención permite imprimir o guardar un resumen informativo con el
-  logo como PDF y abrir el chat de WhatsApp del paciente; el PDF debe adjuntarse manualmente en el chat.
+  logo como PDF y preparar un mensaje de WhatsApp con el diagnóstico y las indicaciones para casa.
+  WhatsApp requiere que se revise y envíe el mensaje; el PDF debe guardarse y adjuntarse manualmente.
 - **Documentos y fotos del caso**: subir PDF o fotos (máx. 10 MB) a la carpeta privada de Drive
   de cada paciente. Para fotos clínicas, elija **Foto del antes** o **Foto del después** e indique
   el caso o tratamiento con la misma descripción en ambas para identificarlas y compararlas.
 - **Inventario**: productos con categoría, unidad, stock mínimo, costo y precio de venta.
-  El stock cambia solo con movimientos (**+ Entrada**, **− Salida**, **= Ajuste** por conteo),
-  y cada movimiento queda en el historial. Los productos que llegan al mínimo aparecen como «Por reponer».
+  Para cargar lo que hay, use **+ Entrada** para sumar unidades o **= Ajuste** para establecer el
+  conteo real. Cada movimiento queda en el historial. Los productos que llegan al mínimo aparecen
+  como «Por reponer».
 - La pestaña **registro** de la hoja anota quién hizo cada cambio y cuándo.
 
 ### Cargar los productos iniciales
 Una vez instalado el panel, elija la función **cargarProductosIniciales** y pulse **Ejecutar**.
-Crea los productos de la lista `INITIAL_PRODUCTS` (en Code.gs) que todavía no existan. Si se
-ejecuta dos veces, no los duplica. Después ajuste cantidades, costos y precios desde el panel.
+Crea los productos de `INITIAL_PRODUCTS` que falten y deja en cero el stock de los ya existentes,
+registrando los ajustes en el historial. Ejecútela una sola vez, antes de empezar a cargar existencias;
+las ejecuciones posteriores no modifican el inventario.
 
 ### Vista previa sin Google
 Si abre `Index.html` directamente en el navegador, funciona en **modo vista previa** con datos

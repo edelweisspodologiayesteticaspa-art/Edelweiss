@@ -202,8 +202,8 @@ const INITIAL_PRODUCTS = [
   { nombre: 'Fungiderm crema antimicótico 30 g', stock: 0 },
   { nombre: 'Mupiderm crema antibiótico secante 30 g', stock: 0 },
   { nombre: 'Cicafort crema antibiótico regeneradora 30 g', stock: 0 },
-  { nombre: 'Cicafort crema antibiótico regeneradora 15 g', stock: 2 },
-  { nombre: 'Terbinafina 8% + urea 10% gotas antimicótico 30 ml', stock: 1 },
+  { nombre: 'Cicafort crema antibiótico regeneradora 15 g', stock: 0 },
+  { nombre: 'Terbinafina 8% + urea 10% gotas antimicótico 30 ml', stock: 0 },
   { nombre: 'Terbiderm 8% gotas antimicótico 30 ml', stock: 0 },
   { nombre: 'Amorolderm 8% gotas antimicótico 30 ml', stock: 0 },
   { nombre: 'Amorolderm 8% + ácido undecilénico 10% gotas antimicótico 30 ml', stock: 0 },
@@ -211,19 +211,36 @@ const INITIAL_PRODUCTS = [
   { nombre: 'Desinfectante de calzado 120 ml', stock: 0 }
 ];
 
-// Crea los productos de INITIAL_PRODUCTS que aún no existan (por nombre). Se puede repetir sin duplicar.
+// Crea el catálogo una sola vez y registra como ajuste el stock inicial en cero.
 function cargarProductosIniciales() {
-  const existentes = readAll_('productos').map(function (p) { return p.nombre.trim().toLowerCase(); });
+  const email = assertAdmin_();
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('INVENTARIO_INICIAL_CARGADO') === 'true') {
+    Logger.log('La carga inicial ya se realizó; no se modificó el inventario.');
+    return;
+  }
+  const existentes = readAll_('productos');
   let creados = 0;
+  let ajustados = 0;
   INITIAL_PRODUCTS.forEach(function (item) {
-    if (existentes.indexOf(item.nombre.toLowerCase()) !== -1) return;
-    saveProduct({
-      nombre: item.nombre, categoria: 'Productos de venta', unidad: 'unidades',
-      stockInicial: item.stock, stockMinimo: 1, costo: 0, precio: 0, activo: 'Sí', notas: ''
-    });
-    creados++;
+    const actual = existentes.filter(function (p) {
+      return p.nombre.trim().toLowerCase() === item.nombre.toLowerCase();
+    })[0];
+    if (!actual) {
+      saveProduct({
+        nombre: item.nombre, categoria: 'Productos de venta', unidad: 'unidades',
+        stockInicial: item.stock, stockMinimo: 1, costo: 0, precio: 0, activo: 'Sí', notas: ''
+      });
+      creados++;
+    } else if (num_(actual.stock) !== item.stock) {
+      withLock_(function () {
+        applyMovement_(email, actual.id, 'ajuste', item.stock, 'Stock inicial establecido en 0');
+      });
+      ajustados++;
+    }
   });
-  Logger.log('Productos creados: ' + creados);
+  props.setProperty('INVENTARIO_INICIAL_CARGADO', 'true');
+  Logger.log('Carga inicial completada. Productos creados: ' + creados + '; stocks ajustados: ' + ajustados);
 }
 
 /* ---------- Inventario ---------- */

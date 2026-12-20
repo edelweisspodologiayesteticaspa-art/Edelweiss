@@ -256,6 +256,7 @@
         <p class="muted">Stock actual</p>
         <p class="big-stock" id="prod-stock"></p>
         <form id="movement-form" class="grid">
+          <p class="muted full">Suma existencias con «Entrada» o registra la cantidad real con «Ajuste». Cada cambio queda en el historial.</p>
           <div class="mov-types full" role="radiogroup" aria-label="Tipo de movimiento">
             <label><input type="radio" name="tipo" value="entrada" checked> + Entrada (compra)</label>
             <label><input type="radio" name="tipo" value="salida"> − Salida (uso o venta)</label>
@@ -337,8 +338,8 @@
           ["Fungiderm crema antimicótico 30 g", 0],
           ["Mupiderm crema antibiótico secante 30 g", 0],
           ["Cicafort crema antibiótico regeneradora 30 g", 0],
-          ["Cicafort crema antibiótico regeneradora 15 g", 2],
-          ["Terbinafina 8% + urea 10% gotas antimicótico 30 ml", 1],
+          ["Cicafort crema antibiótico regeneradora 15 g", 0],
+          ["Terbinafina 8% + urea 10% gotas antimicótico 30 ml", 0],
           ["Terbiderm 8% gotas antimicótico 30 ml", 0],
           ["Amorolderm 8% gotas antimicótico 30 ml", 0],
           ["Amorolderm 8% + ácido undecilénico 10% gotas antimicótico 30 ml", 0],
@@ -346,10 +347,7 @@
           ["Desinfectante de calzado 120 ml", 0]
         ].map(([nombre, stock], i) => ({ id: "i" + (i + 1), nombre, categoria: "Productos de venta", unidad: "unidades",
           stock, stockMinimo: 1, costo: 0, precio: 0, notas: "", activo: "Sí" })),
-        movimientos: [
-          { id: "m1", productoId: "i4", fecha: "2026-12-13 09:00", tipo: "entrada", cantidad: 2, stockAnterior: 0, stockNuevo: 2, motivo: "Stock inicial" },
-          { id: "m2", productoId: "i5", fecha: "2026-12-13 09:00", tipo: "entrada", cantidad: 1, stockAnterior: 0, stockNuevo: 1, motivo: "Stock inicial" }
-        ]
+        movimientos: []
       };
       const find = (list, id, what) => { const r = db[list].find((x) => x.id === id); if (!r) throw new Error(what + " no encontrado."); return r; };
       const move = (id, tipo, cant, motivo) => {
@@ -522,7 +520,21 @@
         return;
       }
       const patientName = String(current.paciente.nombres || "").trim();
-      const message = `Hola${patientName ? " " + patientName : ""}, te compartimos el PDF con el resumen informativo de tu atención y los cuidados en casa. Este material no es una receta médica.`;
+      const diagnosis = String(history.diagnostico || "").trim();
+      const instructionItems = String(history.indicaciones || "")
+        .split(/\r?\n/)
+        .map((item) => item.trim())
+        .filter(Boolean);
+      const messageParts = [`Hola${patientName ? " " + patientName : ""},`];
+      if (diagnosis) messageParts.push(`Te dejamos el diagnóstico registrado:\n${diagnosis}`);
+      if (instructionItems.length) {
+        messageParts.push(`Indicaciones para tu cuidado en casa:\n${instructionItems.map((item) => `• ${item}`).join("\n")}`);
+      }
+      if (!diagnosis && !instructionItems.length) {
+        messageParts.push("Te compartimos el resumen informativo de tu atención.");
+      }
+      messageParts.push("Este mensaje es informativo y no es una receta médica.");
+      const message = messageParts.join("\n\n");
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
       window.open(url, "_blank", "noopener,noreferrer");
     }
@@ -612,7 +624,7 @@
               el("button", { class: "btn", type: "button", onclick: () => printHistoryPdf(h) }, "Imprimir / guardar PDF"),
               el("button", { class: "btn primary", type: "button", onclick: () => openHistoryWhatsApp(h) }, "Abrir WhatsApp")
             ),
-            el("p", { class: "muted" }, "Guarde el PDF y adjúntelo manualmente en WhatsApp; el enlace no envía ni adjunta archivos.")
+            el("p", { class: "muted" }, "WhatsApp abrirá el mensaje con el diagnóstico y las indicaciones para casa; revise y pulse Enviar. Para compartir el PDF, guárdelo y adjúntelo manualmente.")
           )) : [el("p", { class: "empty" }, "Sin atenciones registradas.")])
       );
 
