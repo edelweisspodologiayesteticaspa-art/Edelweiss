@@ -1,13 +1,15 @@
-# Edelweiss: configuración con Google (versión de prueba)
+# Edelweiss: panel de administración — versión 1.0.0
 
 Todo se hace con **la cuenta Gmail del consultorio: `edelweisspodologiayesteticaspa@gmail.com`**
 (sin tildes: Gmail no las admite). Antes de empezar, active la
 **verificación en 2 pasos** en esa cuenta (myaccount.google.com > Seguridad).
 Esa cuenta protege las historias clínicas.
 
-> ⚠️ Esta es una versión de prueba: úsela con **pacientes ficticios** hasta aprobar la
-> versión definitiva (Supabase). Las historias clínicas son datos de salud protegidos
-> por la Ley 29733.
+> ⚠️ Esta es la primera versión publicada del panel y utiliza Google Sheets y Drive.
+> La versión 1.0.0 no constituye una auditoría de seguridad ni una certificación de
+> cumplimiento. Antes de registrar historias clínicas reales, confirme los permisos,
+> las copias de respaldo y los requisitos de privacidad aplicables. Las historias
+> clínicas contienen datos de salud protegidos por la Ley 29733.
 
 ---
 
