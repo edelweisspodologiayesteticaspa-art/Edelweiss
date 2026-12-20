@@ -4,8 +4,8 @@ Primera versión publicada del sitio y del panel de administración independient
 
 ## Accesos
 
-- Sitio para clientes: https://edelweiss.pe/
-- Panel de administración: https://edelweiss.pe/admin/
+- Sitio para clientes: https://edelweisspodologiayesteticaspa-art.github.io/Edelweiss/
+- Panel de administración: https://edelweisspodologiayesteticaspa-art.github.io/Edelweiss/admin/
 
 El panel no tiene un botón ni un enlace desde el sitio de clientes. Su acceso depende de la autorización configurada en Google Apps Script.
 
@@ -20,4 +20,4 @@ El panel utiliza Google Apps Script, Sheets y Drive. La versión 1.0.0 identific
 
 ## Indexación en Google
 
-La web incluye `robots.txt`, un sitemap XML y datos estructurados de la clínica, configurados para `edelweiss.pe`. El dominio personalizado ya está indicado en GitHub Pages, pero el sitio no estará accesible por ese dominio hasta que el DNS resuelva y HTTPS esté activo. Después, verifica el dominio en Google Search Console y envía el sitemap.
+La web incluye `robots.txt`, un sitemap XML y datos estructurados de la clínica. Estos apuntan al dominio actual de GitHub Pages mientras se configura el DNS de `edelweiss.pe`. Cuando el dominio propio resuelva y tenga HTTPS, actualiza el canonical, las URL de compartir y del negocio, y el sitemap antes de darlo de alta en Google Search Console.
