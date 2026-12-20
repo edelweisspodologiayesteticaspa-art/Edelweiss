@@ -58,8 +58,8 @@ para que ese horario no quede libre en la web.
 - **Pacientes**: buscar, crear y editar datos y antecedentes (diabetes, alergias, medicamentos).
 - **Historia clínica**: cada atención con fecha, motivo, evaluación, diagnóstico, tratamiento,
   indicaciones para casa (selección múltiple) y próximo control. Las atenciones no se editan ni se
-  borran: se agrega otra. Cada atención permite imprimir o guardar un resumen informativo como PDF
-  y abrir el chat de WhatsApp del paciente; el PDF debe adjuntarse manualmente en el chat.
+  borran: se agrega otra. Cada atención permite imprimir o guardar un resumen informativo con el
+  logo como PDF y abrir el chat de WhatsApp del paciente; el PDF debe adjuntarse manualmente en el chat.
 - **Documentos y fotos del caso**: subir PDF o fotos (máx. 10 MB) a la carpeta privada de Drive
   de cada paciente. Para fotos clínicas, elija **Foto del antes** o **Foto del después** e indique
   el caso o tratamiento con la misma descripción en ambas para identificarlas y compararlas.

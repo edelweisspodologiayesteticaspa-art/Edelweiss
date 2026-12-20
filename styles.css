@@ -48,10 +48,10 @@ body.dark .section h2, body.dark .booking h2, body.dark .faq h2, body.dark .gall
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(12px);
 }
-.nav { height: 68px; display: flex; align-items: center; gap: 24px; }
+.nav { height: 84px; display: flex; align-items: center; gap: 24px; }
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; font-weight: 700; }
 .brand-logo {
-  width: 42px; height: 42px; flex: 0 0 42px; border-radius: 50%;
+  width: 140px; height: 80px; flex: 0 0 140px; object-fit: contain;
 }
 .desktop-nav { margin-left: auto; display: flex; align-items: center; gap: 18px; font-size: 14px; font-weight: 600; }
 .desktop-nav a:hover { opacity: .68; }
@@ -192,9 +192,9 @@ body.dark .form-field label { color: #E3D2B0; }
   body { padding-bottom: 68px; }
   .container { width: min(100% - 32px, 1120px); }
   .section { padding: 58px 0; }
-  .nav { height: 62px; gap: 8px; }
+  .nav { height: 74px; gap: 8px; }
   .brand { font-size: 14px; }
-  .brand-logo { width: 38px; height: 38px; flex-basis: 38px; }
+  .brand-logo { width: 118px; height: 68px; flex-basis: 118px; }
   .theme-toggle { width: 38px; }
   .hero { min-height: 650px; }
   .hero-inner { min-height: 570px; align-items: flex-start; }
