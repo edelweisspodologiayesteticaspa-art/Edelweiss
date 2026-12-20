@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://edelweisspodologiayesteticaspa-art.github.io/Edelweiss/sitemap.xml
