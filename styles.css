@@ -186,7 +186,9 @@ body.dark .agenda-error { color: #F09A86; }
 .faq-list summary::-webkit-details-marker { display: none; }
 .faq-list summary::after { content: "+"; margin-left: auto; flex: 0 0 32px; height: 32px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--gold-dark); font-size: 20px; font-weight: 400; }
 .faq-list details[open] summary::after { content: "−"; background: var(--soft); }
-.faq-list p { margin: -6px 48px 22px 0; color: var(--muted); }
+.faq-list p { margin: -6px 48px 22px 0; color: var(--muted); line-height: 1.7; }
+.faq-list p strong { color: var(--ink); }
+.faq-list p a { color: var(--gold-dark); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 
 /* --- Contacto y pie --- */
 .contact { color: #fff; background: radial-gradient(circle at 90% 100%, rgba(180,140,85,.25), transparent 50%), var(--deep); }
