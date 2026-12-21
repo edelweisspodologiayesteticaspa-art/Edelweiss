@@ -45,8 +45,7 @@ img { max-width: 100%; }
 .header { position: sticky; top: 0; z-index: 50; background: color-mix(in srgb, var(--paper) 90%, transparent); border-bottom: 1px solid var(--border); backdrop-filter: blur(14px); }
 .nav { height: 84px; display: flex; align-items: center; gap: 24px; }
 .brand { display: flex; align-items: center; min-width: 0; }
-.brand-logo { width: 130px; height: 74px; flex: 0 0 130px; object-fit: contain; mix-blend-mode: multiply; }
-body.dark .brand-logo { mix-blend-mode: normal; border-radius: 10px; }
+.brand-logo { width: 130px; height: 74px; flex: 0 0 130px; object-fit: contain; }
 .desktop-nav { margin-left: auto; display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 600; }
 .desktop-nav a:not(.nav-cta) { position: relative; padding: 6px 0; }
 .desktop-nav a:not(.nav-cta)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--gold); transform: scaleX(0); transition: transform .2s; }
@@ -107,10 +106,12 @@ body.dark .nav-cta { background: var(--gold); color: var(--deep-2); }
 /* --- Servicios --- */
 .service-group-title { margin: 56px 0 20px; display: flex; align-items: center; gap: 18px; font-size: 30px; color: var(--gold-dark); }
 .service-group-title::after { content: ""; flex: 1; height: 1px; background: var(--border); }
-.service-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.service-grid-two { grid-template-columns: repeat(2, 1fr); }
-.service-card { display: flex; flex-direction: column; padding: 28px 24px 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); transition: transform .25s, border-color .25s; }
+.service-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.service-card { display: grid; grid-template-columns: 42% minmax(0, 1fr); overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); transition: transform .25s, border-color .25s; }
 .service-card:hover { transform: translateY(-4px); border-color: var(--gold); }
+.service-photo { display: block; width: 100%; height: 100%; min-height: 280px; object-fit: cover; transition: transform .5s; }
+.service-card:hover .service-photo { transform: scale(1.04); }
+.service-body { display: flex; flex-direction: column; padding: 26px 24px 24px; }
 .price-pill { align-self: flex-start; padding: 4px 12px; border-radius: 999px; background: var(--soft); color: var(--gold-dark); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
 .service-card h3 { margin-top: 20px; font-size: 26px; color: var(--ink); }
 .service-card p { flex: 1; margin: 10px 0 22px; color: var(--muted); font-size: 15px; }
@@ -219,7 +220,7 @@ body.dark .agenda-error { color: #F09A86; }
   .mobile-nav a { min-height: 46px; display: flex; align-items: center; font-weight: 600; border-bottom: 1px solid var(--border); }
   .hero-inner { grid-template-columns: 1fr 1fr; gap: 40px; }
   .hero-badge { left: -12px; }
-  .service-grid { grid-template-columns: repeat(2, 1fr); }
+  .service-grid { grid-template-columns: minmax(0, 1fr); }
   .contact-inner { grid-template-columns: 1fr 1fr; }
   .contact-actions { grid-column: 1 / -1; }
 }
@@ -244,7 +245,8 @@ body.dark .agenda-error { color: #F09A86; }
   .hero-badge { left: 12px; bottom: 16px; }
   .care-benefits, .care-steps { grid-template-columns: 1fr; }
   .care-steps { gap: 20px; }
-  .service-grid, .service-grid-two { grid-template-columns: 1fr; }
+  .service-card { grid-template-columns: minmax(0, 1fr); }
+  .service-photo { height: 200px; min-height: 0; }
   .service-group-title { margin-top: 44px; }
   .booking-tabs { width: 100%; }
   .booking-tab { flex: 1; padding: 0 10px; font-size: 14px; }
