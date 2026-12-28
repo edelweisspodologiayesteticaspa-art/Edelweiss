@@ -1,26 +1,6 @@
-// --- Reserva: pestañas "Agendar en línea" / "Por WhatsApp" ---
-const tabs = Array.from(document.querySelectorAll(".booking-tab"));
+// --- Calendario de Google (respaldo de la agenda propia) ---
 const calendarEmbed = document.querySelector("#calendar-embed");
 const bookingUrl = (calendarEmbed.dataset.bookingUrl || "").trim();
-
-function selectTab(tab) {
-  tabs.forEach((t) => {
-    const selected = t === tab;
-    t.setAttribute("aria-selected", String(selected));
-    t.tabIndex = selected ? 0 : -1;
-    document.getElementById(t.getAttribute("aria-controls")).hidden = !selected;
-  });
-}
-
-tabs.forEach((tab, i) => {
-  tab.addEventListener("click", () => selectTab(tab));
-  tab.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-    const next = tabs[(i + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-    selectTab(next);
-    next.focus();
-  });
-});
 
 if (bookingUrl) {
   // Google Calendar: la URL de "Insertar en sitio web" ya trae ?gv=true; se agrega si falta.
@@ -38,99 +18,13 @@ if (bookingUrl) {
     '<div class="calendar-placeholder"><div><strong>Aquí aparecerá el calendario de citas</strong>' +
     '<p>Pegue la URL de su Agenda de citas de Google en <code>data-booking-url</code> (ver admin-gmail/LEEME.md).</p></div></div>';
 } else {
-  // Web publicada sin calendario configurado: se muestra solo la reserva por WhatsApp.
-  selectTab(document.querySelector("#tab-wa"));
-  document.querySelector(".booking-tabs").classList.add("single");
+  // Web publicada sin calendario configurado: se oculta el bloque.
+  document.querySelector("#calendar-google").hidden = true;
 }
 
-// Botones que llevan a "Pida su cita":
-// - "Agendar cita" abre la pestaña del calendario.
-// - Todo botón de WhatsApp (data-booking="wa") abre el formulario de WhatsApp.
-// Desde una tarjeta de servicio, el motivo queda elegido en el formulario.
-document.querySelectorAll('a[href="#reservar"]').forEach((link) => {
-  link.addEventListener("click", () => {
-    const wantsWa = link.dataset.booking === "wa";
-    const onlineAvailable = !document.querySelector(".booking-tabs").classList.contains("single");
-    selectTab(document.querySelector(wantsWa || !onlineAvailable ? "#tab-wa" : "#tab-online"));
-
-    const card = link.closest(".service-card");
-    const service = link.dataset.service || (card && card.querySelector("[data-service]")?.dataset.service);
-    if (service) {
-      document.querySelector("#issue").value = service;
-      agendaPickService(service);
-    }
-
-    if (wantsWa) {
-      const next = service ? "#name" : "#issue";
-      setTimeout(() => document.querySelector(next).focus({ preventScroll: true }), 50);
-    }
-  });
-});
-
-// --- WhatsApp: elegir día (próximos 14) y horario con botones ---
-const DAYS_AHEAD = 14;
-const waState = { day: null, slot: null };
-const waDays = [];
-const today = new Date();
-today.setHours(0, 0, 0, 0);
-for (let i = 0; i < DAYS_AHEAD; i++) {
-  const d = new Date(today);
-  d.setDate(today.getDate() + i);
-  waDays.push(d);
-}
-const fmtDay = (d) => d.toLocaleDateString("es-PE", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
-const shortDow = (d) => (d.getTime() === today.getTime() ? "Hoy" : d.toLocaleDateString("es-PE", { weekday: "short" }).replace(".", ""));
-
-document.querySelector("#wa-days").innerHTML = waDays.map((d, i) =>
-  `<button type="button" class="chip day" data-day="${i}" aria-pressed="false" aria-label="${fmtDay(d)}">` +
-  `<small>${shortDow(d)}</small><b>${d.getDate()}</b><small>${d.toLocaleDateString("es-PE", { month: "short" }).replace(".", "")}</small></button>`
-).join("");
-
-function syncWa() {
-  document.querySelectorAll("#wa-days .chip").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.day) === waState.day)));
-  document.querySelectorAll("#wa-slots .chip").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.slot === waState.slot)));
-  const parts = [];
-  if (waState.day != null) parts.push(fmtDay(waDays[waState.day]));
-  if (waState.slot) parts.push(waState.slot.toLowerCase());
-  document.querySelector("#wa-summary").textContent = parts.length ? `Su solicitud: ${parts.join(", ")}.` : "Elija un día y un horario (opcional).";
-}
-
-document.querySelector("#booking-form").addEventListener("click", (e) => {
-  const b = e.target.closest("button.chip");
-  if (!b) return;
-  if (b.dataset.day != null) waState.day = Number(b.dataset.day) === waState.day ? null : Number(b.dataset.day);
-  if (b.dataset.slot) waState.slot = b.dataset.slot === waState.slot ? null : b.dataset.slot;
-  syncWa();
-});
-
-// Al corregir el nombre, se quita el aviso de "nombre y apellido".
-document.querySelector("#name").addEventListener("input", (e) => e.target.setCustomValidity(""));
-
-document.querySelector("#booking-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const issue = document.querySelector("#issue").value;
-  const nameInput = document.querySelector("#name");
-  const name = nameInput.value.trim().replace(/\s+/g, " ");
-
-  // Pide al menos nombre y apellido (dos palabras).
-  nameInput.setCustomValidity(name && name.split(" ").length < 2 ? "Escriba su nombre y apellido." : "");
-
-  if (!issue || !name || !event.target.checkValidity()) {
-    event.target.reportValidity();
-    return;
-  }
-
-  const message = [
-    "Hola Edelweiss, vi su página web y quisiera reservar una cita.",
-    `Problema: ${issue}`,
-    `Día: ${waState.day != null ? fmtDay(waDays[waState.day]) : "A coordinar"}`,
-    `Horario: ${waState.slot || "A coordinar"}`,
-    `Nombre y apellido: ${name}`,
-    "",
-    "Quedo atento(a) a su confirmación."
-  ].join("\n");
-
-  window.open(`https://wa.me/51904306375?text=${encodeURIComponent(message)}`, "_blank", "noopener");
+// "Agendar cita" desde una tarjeta de servicio deja ese servicio elegido en la agenda.
+document.querySelectorAll('a[href="#reservar"][data-service]').forEach((link) => {
+  link.addEventListener("click", () => agendaPickService(link.dataset.service));
 });
 
 // --- Agenda propia (Apps Script + Google Calendar, hora de Lima) ---
@@ -198,11 +92,8 @@ async function agendaLoad(keepSelection) {
   agendaSync();
 }
 
-// Enlaces desde las páginas de servicio: /?servicio=Uña%20encarnada&via=wa#reservar
-const linkParams = new URLSearchParams(location.search);
-const linkService = [...document.querySelector("#issue").options].find((o) => !o.disabled && o.value === linkParams.get("servicio"))?.value;
-if (linkService) document.querySelector("#issue").value = linkService;
-if (linkParams.get("via") === "wa") selectTab(document.querySelector("#tab-wa"));
+// Enlaces desde las páginas de servicio: /?servicio=Uña%20encarnada#reservar
+const linkService = new URLSearchParams(location.search).get("servicio");
 
 if (agendaApi) {
   agendaLoad(false).then(() => {
