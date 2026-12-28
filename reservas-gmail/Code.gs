@@ -15,7 +15,7 @@ const DAYS_AHEAD = 21;                   // Cuántos días hacia adelante se pue
 const MIN_NOTICE_MIN = 120;              // Anticipación mínima (no se reserva con menos de 2 h).
 // Horas de inicio por día (0 = domingo … 6 = sábado). Día sin lista = cerrado.
 const SCHEDULE = {
-  0: ['11:00', '12:10', '13:20'],                                  // domingo: 11:00 a 15:00
+  0: ['10:00', '11:10', '12:20', '13:30'],                         // domingo: 10:00 a 15:00
   1: ['10:00', '11:10', '14:40', '15:50', '17:00', '18:10'],
   2: ['10:00', '11:10', '14:40', '15:50', '17:00', '18:10'],
   3: ['10:00', '11:10', '14:40', '15:50', '17:00', '18:10'],
