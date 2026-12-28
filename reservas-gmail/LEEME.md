@@ -30,7 +30,7 @@ En calendar.google.com > **Configuración** > **General** > **Zona horaria**, el
 ## Horarios y servicios
 
 Se editan al inicio de `Code.gs`:
-- `SCHEDULE`: horas de inicio por día (1 = lunes … 6 = sábado; el domingo no aparece = cerrado).
+- `SCHEDULE`: horas de inicio por día (0 = domingo, 1 = lunes … 6 = sábado). Domingo: 11:00, 12:10 y 13:20 (atención de 11:00 a 15:00).
   Se copiaron de la agenda de Google actual: 10:00, 11:10, 14:40, 15:50, 17:00 y 18:10.
 - `DURATION_MIN` (60), `DAYS_AHEAD` (21 días), `MIN_NOTICE_MIN` (2 horas de anticipación).
 - `SERVICES`: deben coincidir con los servicios de la web.
