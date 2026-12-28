@@ -1,30 +1,3 @@
-const menuToggle = document.querySelector(".menu-toggle");
-const mobileNav = document.querySelector(".mobile-nav");
-
-menuToggle.addEventListener("click", () => {
-  const open = mobileNav.classList.toggle("open");
-  menuToggle.setAttribute("aria-expanded", String(open));
-  menuToggle.setAttribute("aria-label", open ? "Cerrar menú" : "Abrir menú");
-});
-
-document.querySelectorAll(".mobile-nav a").forEach((link) => {
-  link.addEventListener("click", () => {
-    mobileNav.classList.remove("open");
-    menuToggle.setAttribute("aria-expanded", "false");
-    menuToggle.setAttribute("aria-label", "Abrir menú");
-  });
-});
-
-document.querySelector(".theme-toggle").addEventListener("click", () => {
-  document.body.classList.toggle("dark");
-  localStorage.setItem("edelweiss-theme", document.body.classList.contains("dark") ? "dark" : "light");
-});
-
-// El tema oscuro guardado se aplica en un script al inicio del <body>, para evitar el destello claro.
-
-// --- Pie de página ---
-document.querySelector("#year").textContent = new Date().getFullYear();
-
 // --- Reserva: pestañas "Agendar en línea" / "Por WhatsApp" ---
 const tabs = Array.from(document.querySelectorAll(".booking-tab"));
 const calendarEmbed = document.querySelector("#calendar-embed");
@@ -225,10 +198,17 @@ async function agendaLoad(keepSelection) {
   agendaSync();
 }
 
+// Enlaces desde las páginas de servicio: /?servicio=Uña%20encarnada&via=wa#reservar
+const linkParams = new URLSearchParams(location.search);
+const linkService = [...document.querySelector("#issue").options].find((o) => !o.disabled && o.value === linkParams.get("servicio"))?.value;
+if (linkService) document.querySelector("#issue").value = linkService;
+if (linkParams.get("via") === "wa") selectTab(document.querySelector("#tab-wa"));
+
 if (agendaApi) {
   agendaLoad(false).then(() => {
     agenda.hidden = false;
     document.querySelector("#calendar-google").hidden = true;
+    if (linkService) agendaPickService(linkService);
   }).catch(() => { /* Se queda el calendario de Google. */ });
 }
 
