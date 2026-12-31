@@ -541,7 +541,8 @@
             return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada" };
           }) };
         },
-        setAppointmentStatus: (id, date, estado) => { db.citas = db.citas || {}; db.citas[id] = estado; return true; }
+        setAppointmentStatus: (id, date, estado) => { db.citas = db.citas || {}; db.citas[id] = estado; return true; },
+        createPatientFromAppointment: (id, date, name, phone) => { const p = name.split(" "); const pid = uid(); db.pacientes.push({ id: pid, fechaRegistro: now(), nombres: p[0], apellidos: p.slice(1).join(" "), telefono: phone }); return pid; }
       };
     })();
 
@@ -993,6 +994,15 @@
       } catch (e) { toast(e.message || String(e), true); }
     }
 
+    async function createFromAppt(a) {
+      try {
+        a.pacienteId = await api("createPatientFromAppointment", a.id, a.date, a.name || a.title, a.phone || "");
+        toast(`Ficha creada: ${a.name || a.title}. Complete sus datos.`);
+        await loadList();
+        await openPatient(a.pacienteId);
+      } catch (e) { toast(e.message || String(e), true); }
+    }
+
     function apptCard(a, after, opts = {}) {
       if (!a.isAppointment) {
         return el("div", { class: "appt block" }, el("h3", {}, a.title || "Bloqueado"), el("p", {}, `${hour12(a.start)} – ${hour12(a.end)}`));
@@ -1005,7 +1015,8 @@
         !opts.compact && a.estado !== "atendida" ? el("button", { class: "btn primary", type: "button", onclick: () => setState(a, "atendida", after) }, "Atendida") : null,
         !opts.compact && a.estado !== "no_asistio" && a.estado !== "atendida" ? el("button", { class: "btn", type: "button", onclick: () => setState(a, "no_asistio", after) }, "No asistió") : null,
         !opts.compact && a.estado !== "programada" ? el("button", { class: "link", type: "button", onclick: () => setState(a, "programada", after) }, "Deshacer") : null,
-        a.pacienteId ? el("button", { class: "link", type: "button", onclick: () => openPatient(a.pacienteId) }, "Ver ficha") : null);
+        a.pacienteId ? el("button", { class: "link", type: "button", onclick: () => openPatient(a.pacienteId) }, "Ver ficha")
+          : el("button", { class: "link", type: "button", onclick: () => createFromAppt(a) }, "Crear ficha"));
       const card = el("div", { class: "appt", style: `--c:${st.color}` },
         el("h3", {}, a.name || a.title),
         el("p", {}, [a.service, a.phone].filter(Boolean).join(" · ")),

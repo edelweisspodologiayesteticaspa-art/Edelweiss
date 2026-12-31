@@ -345,9 +345,8 @@ function getAgenda(dateStr) {
     const info = parseAppointment_(ev);
     const saved = states[id] || {};
     let pacienteId = saved.pacienteId || '';
-    if (!pacienteId && info.phone) {
-      const digits = info.phone.replace(/\D/g, '').slice(-9);
-      const match = patients.filter(function (p) { return (p.telefono || '').replace(/\D/g, '').slice(-9) === digits; })[0];
+    if (!pacienteId && info.isAppointment) {
+      const match = findPatientByContact_(patients, info.name, info.phone);
       if (match) pacienteId = match.id;
     }
     return {
@@ -393,7 +392,49 @@ function parseAppointment_(ev) {
   const name = (m && m[1]) || (g && g[2]) || (desc.match(/Nombre:\s*(.+)/) || [])[1] || '';
   const phoneMatch = desc.match(/(?:Celular|Tel[eé]fono|WhatsApp)[^:\n]*:\s*([+\d][\d\s-]{7,})/i) || desc.match(/(\+?51)?\s?9\d{2}[\s-]?\d{3}[\s-]?\d{3}/);
   const phone = phoneMatch ? (phoneMatch[1] && phoneMatch[1].length > 4 ? phoneMatch[1] : phoneMatch[0]).trim() : '';
-  return { isAppointment: Boolean(m || g || /Reserva desde la web/.test(desc)), name: name.trim(), service: service.trim(), phone: phone };
+  const parsed = Boolean(m || g || /Reserva desde la web/.test(desc));
+  // Evento creado a mano en Calendar con solo el nombre: también es cita, salvo bloqueos.
+  const plain = !parsed && title.trim() && !BLOCK_RE.test(title);
+  return { isAppointment: Boolean(parsed || plain), name: (name || (plain ? title : '')).trim(), service: service.trim(), phone: phone };
+}
+
+const BLOCK_RE = /almuerzo|bloque|descanso|cerrado|feriado|reuni[oó]n|personal|vacaciones|libre|ocupado|no disponible/i;
+
+const normName_ = function (s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+};
+
+// Busca al paciente por los últimos 9 dígitos del celular o, si no hay, por nombre completo.
+function findPatientByContact_(patients, name, phone) {
+  const digits = String(phone || '').replace(/\D/g, '').slice(-9);
+  if (digits.length === 9) {
+    const byPhone = patients.filter(function (p) { return String(p.telefono || '').replace(/\D/g, '').slice(-9) === digits; })[0];
+    if (byPhone) return byPhone;
+  }
+  const n = normName_(name);
+  if (!n) return null;
+  return patients.filter(function (p) { return normName_(p.nombres + ' ' + p.apellidos) === n; })[0] || null;
+}
+
+// Crea una ficha mínima (nombre y celular) desde una cita de Calendar y la vincula a la cita.
+function createPatientFromAppointment(id, date, name, phone) {
+  const email = assertAdmin_();
+  const full = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!full) throw new Error('La cita no tiene nombre.');
+  const pacienteId = withLock_(function () {
+    const existing = findPatientByContact_(readAll_('pacientes'), full, phone);
+    if (existing) return existing.id;
+    const parts = full.split(' ');
+    const rec = { id: Utilities.getUuid(), fechaRegistro: now_(), nombres: parts.length > 2 ? parts.slice(0, -2).join(' ') : parts[0],
+      apellidos: parts.length > 2 ? parts.slice(-2).join(' ') : parts.slice(1).join(' '), telefono: String(phone || '').trim().slice(0, 30) };
+    rec.carpetaId = rootFolder_().createFolder(folderName_(rec)).getId();
+    sheet_('pacientes').appendRow(toRow_('pacientes', rec));
+    log_(email, 'crear paciente desde agenda', rec.id, full);
+    return rec.id;
+  });
+  const cur = readAll_('citas').filter(function (c) { return c.eventId === String(id); })[0];
+  setAppointmentStatus(id, date, (cur && cur.estado) || 'programada', pacienteId);
+  return pacienteId;
 }
 
 // Crea la hoja "citas" si el panel ya estaba instalado antes de esta versión.
