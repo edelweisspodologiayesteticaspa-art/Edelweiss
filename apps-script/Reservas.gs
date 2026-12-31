@@ -49,7 +49,7 @@ function publicBook_(d) {
     if (d.website) return json_({ ok: true }); // Trampa anti-bots: campo oculto relleno.
 
     const name = clip_(d.name, 80);
-    const phone = clip_(d.phone, 20);
+    const phone = formatPhone_(clip_(d.phone, 20));
     const email = clip_(d.email, 120).toLowerCase();
     const service = SERVICES.indexOf(d.service) >= 0 ? d.service : '';
     const date = String(d.date || '');

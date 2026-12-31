@@ -417,7 +417,7 @@ function createAppointment(data) {
   const email = assertAdmin_();
   const d = clean_(data, ['nombre', 'pacienteId', 'celular', 'servicio', 'fecha', 'hora', 'duracion']);
   const name = clip_(d.nombre, 80);
-  const phone = clip_(d.celular, 20);
+  const phone = formatPhone_(clip_(d.celular, 20));
   const minutes = Number(d.duracion) || DURATION_MIN;
   if (!name) throw new Error('Indique el nombre del paciente.');
   if (phone && phone.replace(/\D/g, '').length < 9) throw new Error('El celular debe tener 9 dígitos.');
@@ -472,7 +472,7 @@ function parseAppointment_(ev) {
   const service = (desc.match(/Servicio:\s*(.+)/) || [])[1] || (m && m[2]) || (g && g[1]) || '';
   const name = (m && m[1]) || (g && g[2]) || (desc.match(/Nombre:\s*(.+)/) || [])[1] || '';
   const phoneMatch = desc.match(/(?:Celular|Tel[eé]fono|WhatsApp)[^:\n]*:\s*([+\d][\d\s-]{7,})/i) || desc.match(/(\+?51)?\s?9\d{2}[\s-]?\d{3}[\s-]?\d{3}/);
-  const phone = phoneMatch ? (phoneMatch[1] && phoneMatch[1].length > 4 ? phoneMatch[1] : phoneMatch[0]).trim() : '';
+  const phone = formatPhone_(phoneMatch ? (phoneMatch[1] && phoneMatch[1].length > 4 ? phoneMatch[1] : phoneMatch[0]) : '');
   const parsed = Boolean(m || g || /Reserva desde la web/.test(desc));
   // Evento creado a mano en Calendar con solo el nombre: también es cita, salvo bloqueos.
   const plain = !parsed && title.trim() && !BLOCK_RE.test(title);
@@ -523,9 +523,9 @@ function citasSheet_() { return ensureSheet_('citas'); }
 // Guarda el celular en la ficha del paciente de la cita (crea la ficha si aún no tiene).
 function setAppointmentPhone(id, date, name, pacienteId, phone) {
   const email = assertAdmin_();
-  const tel = clip_(phone, 20);
+  const tel = formatPhone_(clip_(phone, 20));
   const digits = tel.replace(/\D/g, '').length;
-  if (digits !== 9 && (digits < 11 || digits > 15)) throw new Error('Escriba un celular de 9 dígitos.');
+  if (digits < 11 || digits > 15) throw new Error('Escriba un celular de 9 dígitos que empiece en 9.');
   // Sin pasar el celular: así no se vincula a un familiar que use el mismo número.
   const pid = pacienteId ? String(pacienteId) : createPatientFromAppointment(id, date, name, '');
   return withLock_(function () {
@@ -581,7 +581,7 @@ function readAll_(name) {
   // getDisplayValues devuelve texto: google.script.run no admite objetos Date.
   return sh.getRange(2, 1, last - 1, headers.length).getDisplayValues().map(function (row, i) {
     const o = { _row: i + 2 };
-    headers.forEach(function (h, j) { o[h] = row[j]; });
+    headers.forEach(function (h, j) { o[h] = h === 'telefono' ? formatPhone_(row[j]) : row[j]; });
     return o;
   }).filter(function (o) { return o[headers[0]] !== ''; });
 }
@@ -594,10 +594,19 @@ function findPatient_(id) {
 
 function toRow_(name, obj) {
   return SHEETS[name].map(function (h) {
-    const v = obj[h] == null ? '' : String(obj[h]);
+    const v = obj[h] == null ? '' : h === 'telefono' ? formatPhone_(obj[h]) : String(obj[h]);
     // Evita que un texto que empiece con = + @ se interprete como fórmula.
     return /^[=+@]/.test(v) ? "'" + v : v;
   });
+}
+
+// Los celulares sin código de país son de Perú: 999888777 → +51 999 888 777.
+// Fijos y números de otros países (con +) quedan como se escribieron.
+function formatPhone_(v) {
+  const raw = String(v || '').replace(/^'/, '').trim();
+  const m = raw.replace(/\D/g, '').match(/^(?:(?:00)?51)?(9\d{8})$/);
+  if (!m || (/^\+/.test(raw) && !/^\+\s*51/.test(raw))) return raw;
+  return '+51 ' + m[1].replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
 }
 
 function clean_(obj, fields) {

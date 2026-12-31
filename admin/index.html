@@ -249,7 +249,7 @@
       <form id="cita-form" class="card grid" autocomplete="off">
         <label>Paciente *<input name="nombre" list="cita-patients" maxlength="80" required placeholder="Elija de la lista o escriba el nombre"></label>
         <datalist id="cita-patients"></datalist>
-        <label>Celular<input name="celular" type="tel" maxlength="20" placeholder="Para recordarle por WhatsApp"></label>
+        <label>Celular<input name="celular" type="tel" maxlength="20" placeholder="Ej: 999 888 777 (se agrega +51)"></label>
         <label>Servicio<select name="servicio"><option value="">Por definir</option><option>Uña encarnada</option><option>Hongos en las uñas</option><option>Pie diabético</option><option>Atención podológica completa</option><option>Limpieza facial personalizada</option><option>Eliminación de acrocordones</option><option>Verrugas virales</option><option>Queratoma seborreico</option><option>Plasma rico en plaquetas facial</option><option>Plasma rico en plaquetas capilar</option><option>Peeling químico facial</option></select></label>
         <label>Duración<select name="duracion"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option></select></label>
         <label>Fecha *<input name="fecha" type="date" required></label>
@@ -316,7 +316,7 @@
         <label>DNI / documento<input name="dni" inputmode="numeric"></label>
         <label>Fecha de nacimiento<input name="fechaNacimiento" type="date"></label>
         <label>Sexo<select name="sexo"><option value=""></option><option>Femenino</option><option>Masculino</option><option>Otro</option></select></label>
-        <label>Teléfono / WhatsApp<input name="telefono" type="tel"></label>
+        <label>Teléfono / WhatsApp<input name="telefono" type="tel" placeholder="Ej: 999 888 777 (se agrega +51)"></label>
         <label>Correo<input name="email" type="email"></label>
         <label>Dirección<input name="direccion"></label>
         <label>¿Diabetes?<select name="diabetes"><option value=""></option><option>No</option><option>Sí</option><option>No sabe</option></select></label>
@@ -805,9 +805,18 @@
       window.requestAnimationFrame(() => window.print());
     }
 
+    // Los celulares sin código de país son de Perú (+51). Igual que formatPhone_ en Panel.gs.
+    function formatPhone(v) {
+      const raw = String(v || "").trim();
+      const m = raw.replace(/\D/g, "").match(/^(?:(?:00)?51)?(9\d{8})$/);
+      if (!m || (/^\+/.test(raw) && !/^\+\s*51/.test(raw))) return raw;
+      return "+51 " + m[1].replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3");
+    }
+    // Al salir del campo se muestra el número con su código.
+    document.addEventListener("change", (ev) => { if (ev.target.type === "tel") ev.target.value = formatPhone(ev.target.value); });
+
     function openHistoryWhatsApp(history) {
-      const rawPhone = String(current.paciente.telefono || "").replace(/\D/g, "");
-      const phone = rawPhone.length === 9 ? "51" + rawPhone : rawPhone;
+      const phone = formatPhone(current.paciente.telefono).replace(/\D/g, "");
       if (phone.length < 10 || phone.length > 15) {
         toast("Registre un número de WhatsApp válido para el paciente.", true);
         return;
@@ -844,8 +853,9 @@
 
     function renderList() {
       const q = $("#search").value.trim().toLowerCase();
+      const qDigits = /^[+\d\s-]{4,}$/.test(q) ? q.replace(/\D/g, "") : ""; // celular con o sin espacios
       const items = patients
-        .filter((p) => !q || [p.nombres, p.apellidos, p.dni, p.telefono].join(" ").toLowerCase().includes(q))
+        .filter((p) => !q || [p.nombres, p.apellidos, p.dni, p.telefono].join(" ").toLowerCase().includes(q) || (qDigits && (p.telefono || "").replace(/\D/g, "").includes(qDigits)))
         .sort((a, b) => (a.apellidos + a.nombres).localeCompare(b.apellidos + b.nombres, "es"));
 
       $("#patient-list").replaceChildren(
@@ -1223,8 +1233,7 @@
     }
 
     function waLink(a) {
-      let digits = (a.phone || "").replace(/\D/g, "");
-      if (digits.length === 9) digits = "51" + digits;
+      const digits = formatPhone(a.phone).replace(/\D/g, "");
       if (digits.length < 11) return "";
       const when = a.date === isoDate(limaNow()) ? "hoy" : a.date === addDays(isoDate(limaNow()), 1) ? "mañana" : "el " + longDate(a.date);
       // Solo se pide confirmar una cita que aún no pasó; en las demás se abre el chat sin mensaje.
