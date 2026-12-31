@@ -369,7 +369,54 @@ function getAgenda(dateStr) {
     };
   });
   items.sort(function (a, b) { return a.start.localeCompare(b.start); });
-  return { date: date, items: items };
+  return { date: date, items: items, libres: freeSlots_(date) };
+}
+
+// Horarios de atención (SCHEDULE, en Reservas.gs) aún libres ese día. El panel no exige anticipación mínima.
+function freeSlots_(date) {
+  const from = limaDate_(date, '00:00');
+  const busy = busyRanges_(from, new Date(from.getTime() + 86400000));
+  return (SCHEDULE[weekday_(date)] || []).filter(function (time) {
+    const start = limaDate_(date, time);
+    const end = new Date(start.getTime() + DURATION_MIN * 60000);
+    return start.getTime() > Date.now() && !busy.some(function (b) { return overlaps_(start, end, b); });
+  });
+}
+
+// Agenda una cita desde el panel y la crea en Google Calendar.
+function createAppointment(data) {
+  const email = assertAdmin_();
+  const d = clean_(data, ['nombre', 'pacienteId', 'celular', 'servicio', 'fecha', 'hora', 'duracion']);
+  const name = clip_(d.nombre, 80);
+  const phone = clip_(d.celular, 20);
+  const minutes = Number(d.duracion) || DURATION_MIN;
+  if (!name) throw new Error('Indique el nombre del paciente.');
+  if (phone && phone.replace(/\D/g, '').length < 9) throw new Error('El celular debe tener 9 dígitos.');
+  if (d.servicio && SERVICES.indexOf(d.servicio) === -1) throw new Error('Elija un servicio de la lista.');
+  if (!isDate_(d.fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.hora)) throw new Error('Elija día y hora.');
+  if (d.fecha < limaToday_()) throw new Error('No se puede agendar en un día pasado.');
+  if (minutes < 15 || minutes > 240) throw new Error('Duración no válida.');
+  if (d.pacienteId) findPatient_(d.pacienteId);
+
+  const start = limaDate_(d.fecha, d.hora);
+  const end = new Date(start.getTime() + minutes * 60000);
+  const id = withLock_(function () {
+    if (busyRanges_(start, end).some(function (b) { return overlaps_(start, end, b); })) {
+      throw new Error('Ese horario se cruza con otra cita o bloqueo del calendario.');
+    }
+    const ev = cal_().createEvent('Cita: ' + name + (d.servicio ? ' · ' + d.servicio : ''), start, end, {
+      location: CLINIC_ADDRESS,
+      description: ['Cita agendada desde el panel', d.servicio && 'Servicio: ' + d.servicio, 'Nombre: ' + name,
+        phone && 'Celular: ' + phone].filter(Boolean).join('\n')
+    });
+    return ev.getId() + '|' + start.getTime();
+  });
+  // La cita ya existe en Calendar: si falla lo que sigue, no se informa como error para no duplicarla.
+  try {
+    if (d.pacienteId) setAppointmentStatus(id, d.fecha, 'programada', d.pacienteId);
+    log_(email, 'agendar cita', d.pacienteId, d.fecha + ' ' + d.hora + ' · ' + name);
+  } catch (err) { console.error(err); }
+  return id;
 }
 
 function setAppointmentStatus(id, date, estado, pacienteId) {

@@ -118,6 +118,8 @@
     .slot time small { display:block; font-weight:500; color:#6F6158; font-size:12px; }
     .appt { padding:12px 14px; border:1px solid var(--border); border-left:4px solid var(--c,#B48C55); border-radius:12px; background:#fff; }
     .appt.block { background:var(--soft); border-left-color:#9b8f86; }
+    .free { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:48px; padding:10px 14px; border:1px dashed var(--green); border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
+    .free:hover, .free:focus-visible { background:#e3f4ec; }
     .appt.now { box-shadow:0 0 0 2px var(--green); }
     .appt h3 { margin:0; font-size:16px; }
     .appt p { margin:2px 0 0; color:#6F6158; font-size:13px; }
@@ -226,10 +228,27 @@
           <input type="date" id="ag-date" aria-label="Fecha">
           <button class="btn" type="button" id="ag-next" aria-label="Día siguiente">→</button>
           <button class="btn" type="button" id="ag-today">Hoy</button>
+          <button class="btn primary" type="button" id="btn-new-cita">+ Nueva cita</button>
         </div>
       </div>
       <p class="muted" id="ag-label" style="margin:-8px 0 10px"></p>
       <div class="card" style="padding:6px 18px"><div id="ag-list"><p class="empty">Cargando…</p></div></div>
+    </section>
+
+    <!-- Nueva cita -->
+    <section id="view-cita" hidden>
+      <button class="link" type="button" id="cita-back">← Agenda</button>
+      <div class="bar"><h1>Nueva cita</h1></div>
+      <form id="cita-form" class="card grid" autocomplete="off">
+        <label>Paciente *<input name="nombre" list="cita-patients" maxlength="80" required placeholder="Elija de la lista o escriba el nombre"></label>
+        <datalist id="cita-patients"></datalist>
+        <label>Celular<input name="celular" type="tel" maxlength="20" placeholder="Para recordarle por WhatsApp"></label>
+        <label>Servicio<select name="servicio"><option value="">Por definir</option><option>Uña encarnada</option><option>Hongos en las uñas</option><option>Pie diabético</option><option>Atención podológica completa</option><option>Limpieza facial personalizada</option><option>Eliminación de acrocordones</option></select></label>
+        <label>Duración<select name="duracion"><option value="30">30 minutos</option><option value="45">45 minutos</option><option value="60" selected>1 hora</option><option value="90">1 hora y media</option><option value="120">2 horas</option></select></label>
+        <label>Fecha *<input name="fecha" type="date" required></label>
+        <label>Hora *<input name="hora" type="time" required></label>
+        <div class="actions full"><button class="btn primary" type="submit">Agendar en Google Calendar</button></div>
+      </form>
     </section>
 
     <!-- Cobros del día -->
@@ -443,8 +462,8 @@
 
   <script>
     const $ = (s) => document.querySelector(s);
-    const views = ["view-home", "view-agenda", "view-cobros", "view-cobro", "view-list", "view-form", "view-patient", "view-inventory", "view-product"];
-    const section = { "view-home": "inicio", "view-agenda": "agenda", "view-cobros": "cobros", "view-cobro": "cobros", "view-list": "pacientes", "view-form": "pacientes", "view-patient": "pacientes",
+    const views = ["view-home", "view-agenda", "view-cita", "view-cobros", "view-cobro", "view-list", "view-form", "view-patient", "view-inventory", "view-product"];
+    const section = { "view-home": "inicio", "view-agenda": "agenda", "view-cita": "agenda", "view-cobros": "cobros", "view-cobro": "cobros", "view-list": "pacientes", "view-form": "pacientes", "view-patient": "pacientes",
       "view-inventory": "inventario", "view-product": "inventario" };
     let patients = [];
     let current = null; // { paciente, historias, documentos }
@@ -554,6 +573,7 @@
         db.movimientos.push({ id: uid(), productoId: id, fecha: now(), tipo, cantidad: cant, stockAnterior: prev, stockNuevo: p.stock, motivo });
         return p.stock;
       };
+      const plus = (t, min) => { const [h, m] = t.split(":").map(Number), x = h * 60 + m + min; return `${String(Math.floor(x / 60)).padStart(2, "0")}:${String(x % 60).padStart(2, "0")}`; };
       const round = (n) => Math.round(n * 100) / 100;
       const cobroView = (c) => {
         const pagado = round(c.pagos.reduce((s, p) => s + p.monto, 0));
@@ -624,11 +644,19 @@
             ["17:00", "18:00", "Cita: Jorge Paredes · Hongos en las uñas", true, "Jorge Paredes", "Hongos en las uñas", "", ""]
           ];
           db.citas = db.citas || {};
-          return { date, items: base.map(([start, end, title, isAppointment, name, service, phone, pacienteId], i) => {
+          (db.nuevas || []).filter((n) => n.date === date).forEach((n) => base.push(n.row));
+          const libres = ["10:00", "11:10", "14:40", "15:50", "17:00", "18:10"].filter((t) => !base.some((b) => t < b[1] && plus(t, 60) > b[0]));
+          return { date, libres, items: base.map(([start, end, title, isAppointment, name, service, phone, pacienteId], i) => {
             const id = date + "-" + i;
             return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada",
               cobro: db.cobros.filter((c) => c.citaId === id).map(cobroView)[0] || null };
-          }) };
+          }).sort((a, b) => a.start.localeCompare(b.start)) };
+        },
+        createAppointment: (d) => {
+          const end = plus(d.hora, Number(d.duracion));
+          if (mock.getAgenda(d.fecha).items.some((a) => d.hora < a.end && end > a.start)) throw new Error("Ese horario se cruza con otra cita o bloqueo del calendario.");
+          (db.nuevas = db.nuevas || []).push({ date: d.fecha, row: [d.hora, end, "Cita: " + d.nombre, true, d.nombre, d.servicio, d.celular, d.pacienteId] });
+          return true;
         },
         setAppointmentStatus: (id, date, estado) => { db.citas = db.citas || {}; db.citas[id] = estado; return true; },
         createPatientFromAppointment: (id, date, name, phone) => { const p = name.split(" "); const pid = uid(); db.pacientes.push({ id: pid, fechaRegistro: now(), nombres: p[0], apellidos: p.slice(1).join(" "), telefono: phone }); return pid; }
@@ -1195,19 +1223,25 @@
       } catch (e) { toast(e.message || String(e), true); }
     }
 
+    let agendaReq = 0;
     async function loadAgenda() {
+      const req = ++agendaReq;
       const date = $("#ag-date").value || isoDate(limaNow());
       $("#ag-label").textContent = longDate(date);
       $("#ag-list").replaceChildren(el("p", { class: "empty" }, "Cargando…"));
       try {
         const res = await api("getAgenda", date);
+        if (req !== agendaReq) return; // ya se pidió otro día
         const now = limaNow(), hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
         const isToday = date === isoDate(now);
-        $("#ag-list").replaceChildren(...(res.items.length ? res.items.map((a) => {
+        const rows = [...res.items, ...(res.libres || []).map((start) => ({ start, libre: true }))].sort((a, b) => a.start.localeCompare(b.start));
+        $("#ag-list").replaceChildren(...(rows.length ? rows.map((a) => {
+          if (a.libre) return el("div", { class: "slot" }, el("time", {}, hour12(a.start)),
+            el("button", { class: "free", type: "button", "aria-label": `Agendar a las ${hour12(a.start)}`, onclick: () => openCita(date, a.start) }, el("span", {}, "Disponible"), el("span", {}, "+ Agendar")));
           const card = apptCard(a, loadAgenda);
           if (isToday && a.start <= hhmm && a.end > hhmm) card.classList.add("now");
           return el("div", { class: "slot" }, el("time", {}, hour12(a.start), el("small", {}, hour12(a.end))), card);
-        }) : [el("p", { class: "empty" }, "No hay citas este día.")]));
+        }) : [el("p", { class: "empty" }, "No hay citas ni horarios disponibles este día.")]));
       } catch (e) { toast(e.message || String(e), true); }
     }
 
@@ -1216,6 +1250,39 @@
       show("view-agenda");
       loadAgenda();
     }
+
+    // Nueva cita: se guarda en Google Calendar.
+    function openCita(date, time) {
+      const f = $("#cita-form");
+      f.reset();
+      $("#cita-patients").replaceChildren(...patientOptions().map((o) => el("option", { value: o.label })));
+      f.elements.fecha.min = isoDate(limaNow());
+      f.elements.fecha.value = date < f.elements.fecha.min ? f.elements.fecha.min : date;
+      f.elements.hora.value = time || "";
+      f.dataset.phone = "";
+      show("view-cita");
+      f.elements.nombre.focus();
+    }
+
+    const citaPatient = () => patientOptions().find((o) => o.label === $("#cita-form").elements.nombre.value.trim());
+    // Al elegir un paciente con ficha se completa su celular, sin pisar uno escrito a mano.
+    $("#cita-form").elements.nombre.addEventListener("input", () => {
+      const f = $("#cita-form"), match = citaPatient();
+      if (f.elements.celular.value !== f.dataset.phone) return;
+      f.dataset.phone = (match && patients.find((p) => p.id === match.id).telefono) || "";
+      f.elements.celular.value = f.dataset.phone;
+    });
+    $("#cita-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const d = formData(ev.target), match = citaPatient();
+      busy(ev.target.querySelector("[type=submit]"), async () => {
+        await api("createAppointment", { ...d, nombre: match ? match.name : d.nombre.trim(), pacienteId: match ? match.id : "" });
+        toast(`Cita agendada: ${match ? match.name : d.nombre.trim()}, ${hour12(d.hora)}`);
+        openAgenda(d.fecha);
+      });
+    });
+    $("#btn-new-cita").addEventListener("click", () => openCita($("#ag-date").value || isoDate(limaNow())));
+    $("#cita-back").addEventListener("click", () => show("view-agenda"));
 
     $("#ag-date").addEventListener("change", loadAgenda);
     $("#ag-prev").addEventListener("click", () => { $("#ag-date").value = addDays($("#ag-date").value || isoDate(limaNow()), -1); loadAgenda(); });
