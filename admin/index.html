@@ -1449,6 +1449,17 @@
         label: patients.filter((x) => name(x) === name(p)).length > 1 ? `${name(p)} (${p.dni ? "DNI " + p.dni : p.telefono || p.id.slice(0, 6)})` : name(p) }));
     }
 
+    // Servicios con precio fijo (S/); los demás son de precio variable y el total se escribe.
+    const PRICES = { "Plasma rico en plaquetas facial": 150, "Plasma rico en plaquetas capilar": 150, "Peeling químico facial": 200 };
+
+    // Propone el total según el servicio, sin pisar uno escrito a mano.
+    function fillPrice() {
+      const f = $("#cobro-form"), total = f.elements.total;
+      if (total.value !== f.dataset.price) return;
+      total.value = f.dataset.price = String(PRICES[f.elements.concepto.value] || "");
+    }
+    $("#cobro-form").elements.concepto.addEventListener("change", fillPrice);
+
     function openCobro(a) {
       cobroCtx = a || null;
       const f = $("#cobro-form");
@@ -1463,6 +1474,8 @@
       // Citas de Google pueden traer un servicio fuera de la lista: se conserva como opción.
       if (servicio && ![...sel.options].some((x) => x.value === servicio)) sel.append(el("option", { "data-extra": "" }, servicio));
       sel.value = servicio;
+      f.dataset.price = "";
+      fillPrice();
       f.elements.fecha.value = a ? a.date : $("#co-date").value || isoDate(limaNow());
       f.elements.fechaPago.value = f.elements.fechaPago.max = isoDate(limaNow());
       show("view-cobro");
