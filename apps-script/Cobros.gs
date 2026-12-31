@@ -7,6 +7,7 @@
 
 const PAY_METHODS = ['yape', 'plin', 'efectivo', 'tarjeta'];
 const MAX_AMOUNT = 100000;
+const MAX_ITEMS = 30;
 
 // Resumen de un día (yyyy-MM-dd) y de su mes, cobros del día y todo lo que falta cobrar.
 function getCobros(dateStr) {
@@ -37,14 +38,16 @@ function getCobros(dateStr) {
   };
 }
 
-// Crea el cobro de una atención y, si se indica un monto, su primer pago.
+// Crea el cobro de una atención (varios servicios y productos) y, si se indica un monto, su primer pago.
+// Los productos del inventario se descuentan del stock; si no alcanza, se cobra igual y se avisa en sinStock.
 function saveCobro(data) {
   const email = assertAdmin_();
   const d = clean_(data, ['citaId', 'pacienteId', 'nombre', 'fecha', 'concepto', 'total', 'monto', 'medio', 'fechaPago']);
   const nombre = d.nombre.trim().slice(0, 160);
   if (!nombre) throw new Error('Indique el nombre del paciente.');
   if (!isDate_(d.fecha)) throw new Error('Indique la fecha de la atención.');
-  const total = amount_(d.total, 'total');
+  const items = cobroItems_(data && data.items);
+  const total = amount_(items.length ? items.reduce(function (s, i) { return s + i.cantidad * i.precio; }, 0) : d.total, 'total');
   const pago = d.monto.trim() && num_(d.monto) !== 0 ? checkPago_({ monto: d.monto, medio: d.medio, fecha: d.fechaPago }, total) : null;
   if (d.pacienteId) findPatient_(d.pacienteId);
 
@@ -54,12 +57,28 @@ function saveCobro(data) {
     if (d.citaId && readAll_('cobros').some(function (c) { return c.citaId === d.citaId && c.estado !== 'anulado'; })) {
       throw new Error('Esta cita ya tiene un cobro registrado.');
     }
+    const products = {};
+    if (items.some(function (i) { return i.productoId; })) {
+      readAll_('productos').forEach(function (p) { products[p.id] = { nombre: p.nombre, stock: num_(p.stock) || 0 }; });
+    }
+    const sinStock = [];
+    items.forEach(function (i) {
+      if (!i.productoId) return;
+      const p = products[i.productoId];
+      if (!p) throw new Error('Producto no encontrado: ' + i.nombre);
+      i.nombre = p.nombre;
+      if (p.stock >= i.cantidad) { p.stock -= i.cantidad; i.descontado = i.cantidad; }
+      else sinStock.push(p.nombre);
+    });
+    const concepto = items.length ? items.map(function (i) { return (i.cantidad > 1 ? i.cantidad + ' × ' : '') + i.nombre; }).join(', ') : d.concepto.trim();
     const rec = { id: Utilities.getUuid(), citaId: d.citaId, pacienteId: d.pacienteId, nombre: nombre, fecha: d.fecha,
-      concepto: d.concepto.trim().slice(0, 300), total: total, estado: 'activo', registradoPor: email, registradoEl: now_() };
+      concepto: concepto.slice(0, 300), total: total, estado: 'activo', registradoPor: email, registradoEl: now_(),
+      items: items.length ? JSON.stringify(items) : '' };
     sh.appendRow(toRow_('cobros', rec));
     if (pago) appendPago_(email, rec.id, pago);
+    items.forEach(function (i) { if (i.descontado) applyMovement_(email, i.productoId, 'salida', i.descontado, 'Venta a ' + nombre); });
     log_(email, 'registrar cobro', d.pacienteId, nombre + ' · S/ ' + total + (pago ? ' · pagó S/ ' + pago.monto + ' (' + pago.medio + ')' : ''));
-    return rec.id;
+    return { id: rec.id, sinStock: sinStock };
   });
 }
 
@@ -93,6 +112,9 @@ function anularCobro(cobroId) {
     if (c.pagos.length) throw new Error('Anule primero los pagos de este cobro.');
     const row = readAll_('cobros').filter(function (r) { return r.id === c.id; })[0]._row;
     sheet_('cobros').getRange(row, SHEETS.cobros.indexOf('estado') + 1).setValue('anulado');
+    c.items.forEach(function (i) { // devuelve al inventario lo que se había descontado
+      if (i.descontado) applyMovement_(email, i.productoId, 'entrada', i.descontado, 'Cobro anulado de ' + c.nombre);
+    });
     log_(email, 'anular cobro', c.pacienteId, c.nombre + ' · S/ ' + c.total + ' del ' + c.fecha);
     return true;
   });
@@ -114,7 +136,27 @@ function loadCobros_() {
     const total = num_(c.total) || 0;
     const pagado = cents_(pagos.reduce(function (s, p) { return s + p.monto; }, 0));
     return { id: c.id, citaId: c.citaId, pacienteId: c.pacienteId, nombre: c.nombre, fecha: c.fecha, concepto: c.concepto,
-      total: total, pagado: pagado, saldo: Math.max(cents_(total - pagado), 0), pagos: pagos };
+      items: parseItems_(c.items), total: total, pagado: pagado, saldo: Math.max(cents_(total - pagado), 0), pagos: pagos };
+  });
+}
+
+function parseItems_(json) {
+  try { return json ? JSON.parse(json) : []; } catch (e) { return []; }
+}
+
+// Valida las líneas del cobro: { nombre, productoId (si es del inventario), cantidad, precio }.
+function cobroItems_(list) {
+  if (!Array.isArray(list)) return [];
+  if (list.length > MAX_ITEMS) throw new Error('Son demasiadas líneas en un solo cobro.');
+  return list.map(function (x) {
+    const i = clean_(x, ['nombre', 'productoId', 'cantidad', 'precio']);
+    const nombre = clip_(i.nombre, 120);
+    const cantidad = num_(i.cantidad);
+    const precio = cents_(num_(i.precio));
+    if (!nombre) throw new Error('Elija el servicio o producto en cada línea.');
+    if (!(cantidad >= 1) || cantidad > 999 || cantidad % 1 !== 0) throw new Error('Cantidad no válida: ' + nombre + '.');
+    if (!(precio >= 0) || precio > MAX_AMOUNT) throw new Error('Escriba el precio de ' + nombre + '.');
+    return { nombre: nombre, productoId: i.productoId, cantidad: cantidad, precio: precio };
   });
 }
 

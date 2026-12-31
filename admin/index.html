@@ -125,6 +125,13 @@
     .chosen[hidden] { display:none; }
     .chosen li { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:9px 12px; border-radius:10px; background:#e3f4ec; font-size:14px; line-height:1.4; }
     .chosen .link { flex:0 0 auto; font-size:13px; }
+    .lines { display:grid; gap:10px; }
+    .line { display:grid; grid-template-columns:minmax(0,1fr) 90px 120px 100px auto; gap:10px; align-items:end; padding:12px; border:1px solid var(--border); border-radius:12px; background:var(--soft); }
+    .line input.other { margin-top:2px; }
+    .line .sum { min-height:42px; display:flex; align-items:center; justify-content:flex-end; font-weight:800; white-space:nowrap; }
+    .line .link { min-height:42px; }
+    .lines-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
+    .lines-foot strong { font-size:20px; color:var(--primary); }
     .phone-form { display:flex; gap:6px; }
     .phone-form input { width:150px; min-height:34px; padding:4px 10px; }
     .appt.now { box-shadow:0 0 0 2px var(--green); }
@@ -164,6 +171,9 @@
     @media (max-width:640px) {
       .grid, .filters, .quick-add { grid-template-columns:1fr; }
       .pay-form { grid-template-columns:1fr 1fr; }
+      .line { grid-template-columns:1fr 1fr; }
+      .line > label:first-child { grid-column:1 / -1; }
+      .line .sum { justify-content:flex-start; }
       .tiles { grid-template-columns:1fr 1fr; }
       .top strong { display:none; }
       dl, .entry dl { grid-template-columns:1fr; gap:2px; }
@@ -288,8 +298,8 @@
         <label>Paciente *<input name="nombre" list="cobro-patients" required placeholder="Elija de la lista o escriba el nombre"></label>
         <datalist id="cobro-patients"></datalist>
         <label>Fecha de la atención *<input name="fecha" type="date" required></label>
-        <label>Servicio<select name="concepto"><option value="">Seleccione…</option><option>Uña encarnada</option><option>Hongos en las uñas</option><option>Pie diabético</option><option>Atención podológica completa</option><option>Limpieza facial personalizada</option><option>Eliminación de acrocordones</option><option>Verrugas virales</option><option>Queratoma seborreico</option><option>Plasma rico en plaquetas facial</option><option>Plasma rico en plaquetas capilar</option><option>Peeling químico facial</option></select></label>
-        <label>Total (S/) *<input name="total" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <div class="lines full" id="cobro-lines" role="group" aria-label="Servicios y productos"></div>
+        <div class="lines-foot full"><button class="btn" type="button" id="cobro-add">+ Agregar servicio o producto</button><strong id="cobro-total">Total S/ 0.00</strong></div>
         <p class="muted full">Pago recibido ahora. Si aún no paga, deje el monto vacío y quedará por cobrar.</p>
         <label>Monto pagado (S/)<input name="monto" type="number" min="0" step="0.01" inputmode="decimal"></label>
         <label>Medio de pago<select name="medio"></select></label>
@@ -605,14 +615,22 @@
         },
         saveCobro: (d) => {
           if (d.citaId && db.cobros.some((c) => c.citaId === d.citaId)) throw new Error("Esta cita ya tiene un cobro registrado.");
-          const c = { id: uid(), citaId: d.citaId, pacienteId: d.pacienteId, nombre: d.nombre, fecha: d.fecha, concepto: d.concepto, total: round(Number(d.total)), pagos: [] };
+          const c = { id: uid(), citaId: d.citaId, pacienteId: d.pacienteId, nombre: d.nombre, fecha: d.fecha, items: d.items, pagos: [],
+            concepto: d.items.map((i) => (i.cantidad > 1 ? i.cantidad + " × " : "") + i.nombre).join(", "), total: round(d.items.reduce((s, i) => s + i.cantidad * i.precio, 0)) };
+          const sinStock = [];
           if (Number(d.monto)) pay(c, { monto: d.monto, medio: d.medio, fecha: d.fechaPago });
-          db.cobros.push(c); return c.id;
+          d.items.forEach((i) => {
+            if (!i.productoId) return;
+            if (find("productos", i.productoId, "Producto").stock >= i.cantidad) { move(i.productoId, "salida", i.cantidad, "Venta a " + d.nombre); i.descontado = i.cantidad; }
+            else sinStock.push(i.nombre);
+          });
+          db.cobros.push(c); return { id: c.id, sinStock };
         },
         addPago: (id, d) => { pay(find("cobros", id, "Cobro"), d); return true; },
         anularPago: (id) => { db.cobros.forEach((c) => (c.pagos = c.pagos.filter((p) => p.id !== id))); return true; },
         anularCobro: (id) => {
           if (find("cobros", id, "Cobro").pagos.length) throw new Error("Anule primero los pagos de este cobro.");
+          find("cobros", id, "Cobro").items.forEach((i) => i.descontado && move(i.productoId, "entrada", i.descontado, "Cobro anulado"));
           db.cobros = db.cobros.filter((c) => c.id !== id); return true;
         },
         listPatients: () => db.pacientes,
@@ -836,6 +854,7 @@
         messageParts.push("Te compartimos el resumen informativo de tu atención.");
       }
       messageParts.push("Este mensaje es informativo y no es una receta médica.");
+      messageParts.push("Atte. Edelweiss SPA");
       const message = messageParts.join("\n\n");
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
       window.open(url, "_blank", "noopener,noreferrer");
@@ -1438,7 +1457,8 @@
       });
       return el("div", { class: "appt", style: `--c:${c.saldo > 0 ? "#B3261E" : "#2E9E6B"}` },
         el("h3", {}, c.nombre),
-        el("p", {}, [c.concepto, longDate(c.fecha)].filter(Boolean).join(" · ")),
+        el("p", {}, [(c.items || []).length > 1 ? "" : c.concepto, longDate(c.fecha)].filter(Boolean).join(" · ")),
+        (c.items || []).length > 1 ? el("ul", { class: "pays" }, c.items.map((i) => el("li", {}, `${i.cantidad > 1 ? i.cantidad + " × " : ""}${i.nombre} · ${soles(i.cantidad * i.precio)}`))) : null,
         el("div", { class: "money" },
           el("span", {}, "Total ", el("b", {}, soles(c.total))),
           el("span", {}, "Pagado ", el("b", {}, soles(c.pagado))),
@@ -1458,16 +1478,67 @@
         label: patients.filter((x) => name(x) === name(p)).length > 1 ? `${name(p)} (${p.dni ? "DNI " + p.dni : p.telefono || p.id.slice(0, 6)})` : name(p) }));
     }
 
-    // Servicios con precio fijo (S/); los demás son de precio variable y el total se escribe.
+    // Servicios con precio fijo (S/); los demás son de precio variable y se escriben.
     const PRICES = { "Plasma rico en plaquetas facial": 150, "Plasma rico en plaquetas capilar": 150, "Peeling químico facial": 200 };
 
-    // Propone el total según el servicio, sin pisar uno escrito a mano.
-    function fillPrice() {
-      const f = $("#cobro-form"), total = f.elements.total;
-      if (total.value !== f.dataset.price) return;
-      total.value = f.dataset.price = String(PRICES[f.elements.concepto.value] || "");
+    const SERVICIOS = [...$("#cita-form").elements.servicio.options].map((o) => o.value).filter(Boolean);
+
+    // Opciones de una línea: "s:" servicio, "p:" producto del inventario, "x" escrito a mano.
+    function fillLineOptions(sel, extra) {
+      const value = sel.value;
+      const names = extra && !SERVICIOS.includes(extra) ? [...SERVICIOS, extra] : SERVICIOS;
+      const list = products.filter((p) => p.activo !== "No").sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+      sel.replaceChildren(el("option", { value: "" }, "Seleccione…"),
+        el("optgroup", { label: "Servicios" }, names.map((n) => el("option", { value: "s:" + n }, n))),
+        el("optgroup", { label: "Cremas, gotas y otros productos" }, list.map((p) => el("option", { value: "p:" + p.id }, `${p.nombre} (stock: ${p.stock})`))),
+        el("option", { value: "x" }, "Otro (escribir)"));
+      sel.value = value;
     }
-    $("#cobro-form").elements.concepto.addEventListener("change", fillPrice);
+
+    function addLine(servicio) {
+      const sel = el("select", { required: "" });
+      const other = el("input", { class: "other", type: "text", maxlength: "120", placeholder: "Nombre", "aria-label": "Nombre del servicio o producto" });
+      const qty = el("input", { type: "number", min: "1", max: "999", step: "1", value: "1", required: "" });
+      const price = el("input", { type: "number", min: "0", step: "0.01", inputmode: "decimal", required: "", placeholder: "Escriba" });
+      const sum = el("div", { class: "sum" });
+      const row = el("div", { class: "line" },
+        el("label", {}, "Servicio o producto *", sel, other), el("label", {}, "Cantidad", qty), el("label", {}, "Precio (S/) *", price), sum,
+        el("button", { class: "link", type: "button", onclick: () => { row.remove(); if (!$("#cobro-lines").children.length) addLine(); sumLines(); } }, "Quitar"));
+      let auto = "";
+      // Propone el precio fijo o el del inventario, sin pisar uno escrito a mano.
+      const pick = () => {
+        other.hidden = sel.value !== "x";
+        other.required = !other.hidden;
+        const prod = products.find((p) => "p:" + p.id === sel.value);
+        if (price.value === auto) price.value = auto = String((prod ? Number(prod.precio) : PRICES[sel.value.slice(2)]) || "");
+        sumLines();
+      };
+      row.line = {
+        refresh: () => { fillLineOptions(sel, servicio); pick(); },
+        amount: () => Math.round((Number(qty.value) || 0) * (Number(price.value) || 0) * 100) / 100,
+        show: () => { sum.textContent = soles(row.line.amount()); },
+        data: () => {
+          const prod = products.find((p) => "p:" + p.id === sel.value);
+          return { nombre: prod ? prod.nombre : sel.value === "x" ? other.value.trim() : sel.value.slice(2), productoId: prod ? prod.id : "", cantidad: Number(qty.value), precio: Number(price.value) };
+        }
+      };
+      fillLineOptions(sel, servicio);
+      sel.value = servicio ? "s:" + servicio : "";
+      sel.addEventListener("change", () => { pick(); (sel.value === "x" ? other : price).focus(); });
+      qty.addEventListener("input", sumLines);
+      price.addEventListener("input", sumLines);
+      $("#cobro-lines").append(row);
+      pick();
+      return sel;
+    }
+
+    const cobroLines = () => [...$("#cobro-lines").children].map((r) => r.line);
+    function sumLines() {
+      const total = Math.round(cobroLines().reduce((s, l) => { l.show(); return s + l.amount(); }, 0) * 100) / 100;
+      $("#cobro-total").textContent = "Total " + soles(total);
+      return total;
+    }
+    $("#cobro-add").addEventListener("click", () => addLine().focus());
 
     function openCobro(a) {
       cobroCtx = a || null;
@@ -1478,30 +1549,30 @@
       f.elements.medio.replaceChildren(...medioOptions());
       const linked = a && options.find((o) => o.id === a.pacienteId);
       f.elements.nombre.value = linked ? linked.label : a ? a.name || a.title : "";
-      const servicio = (a && a.service) || "", sel = f.elements.concepto;
-      sel.querySelectorAll("[data-extra]").forEach((x) => x.remove());
-      // Citas de Google pueden traer un servicio fuera de la lista: se conserva como opción.
-      if (servicio && ![...sel.options].some((x) => x.value === servicio)) sel.append(el("option", { "data-extra": "" }, servicio));
-      sel.value = servicio;
-      f.dataset.price = "";
-      fillPrice();
+      $("#cobro-lines").replaceChildren();
+      const first = addLine((a && a.service) || "");
+      // Inventario al día: nombres, precios y stock.
+      api("listProducts").then((list) => { products = list; cobroLines().forEach((l) => l.refresh()); })
+        .catch((e) => toast("No se pudo cargar el inventario: " + e.message, true));
       f.elements.fecha.value = a ? a.date : $("#co-date").value || isoDate(limaNow());
       f.elements.fechaPago.value = f.elements.fechaPago.max = isoDate(limaNow());
       show("view-cobro");
-      f.elements[a ? "total" : "nombre"].focus();
+      (a ? first : f.elements.nombre).focus();
     }
 
-    $("#cobro-full").addEventListener("click", () => { const f = $("#cobro-form").elements; f.monto.value = f.total.value; f.medio.focus(); });
+    $("#cobro-full").addEventListener("click", () => { const f = $("#cobro-form").elements; f.monto.value = String(sumLines() || ""); f.medio.focus(); });
     $("#cobro-form").addEventListener("submit", (ev) => {
       ev.preventDefault();
-      const d = formData(ev.target);
-      if (Number(d.monto) > Number(d.total)) { toast("El pago no puede ser mayor que el total.", true); return; }
+      const d = formData(ev.target), total = sumLines();
+      if (!(total > 0)) { toast("El total debe ser mayor que cero.", true); return; }
+      if (Number(d.monto) > total) { toast("El pago no puede ser mayor que el total.", true); return; }
       if (Number(d.monto) > 0 && !d.medio) { toast("Elija el medio de pago.", true); return; }
       const match = patientOptions().find((o) => o.label === d.nombre.trim());
       const ctx = cobroCtx;
       busy(ev.target.querySelector("[type=submit]"), async () => {
-        await api("saveCobro", { ...d, nombre: match ? match.name : d.nombre.trim(), pacienteId: match ? match.id : "", citaId: ctx ? ctx.id : "" });
-        toast("Cobro guardado");
+        const res = await api("saveCobro", { ...d, items: cobroLines().map((l) => l.data()), nombre: match ? match.name : d.nombre.trim(), pacienteId: match ? match.id : "", citaId: ctx ? ctx.id : "" });
+        const falta = (res && res.sinStock) || [];
+        toast(falta.length ? "Cobro guardado. Sin stock suficiente, no se descontó: " + falta.join(", ") : "Cobro guardado", falta.length > 0);
         await openCobros(Number(d.monto) > 0 ? d.fechaPago : d.fecha);
       });
     });

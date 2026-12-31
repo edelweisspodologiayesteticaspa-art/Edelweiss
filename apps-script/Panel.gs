@@ -18,7 +18,8 @@ const SHEETS = {
   movimientos: ['id', 'productoId', 'fecha', 'tipo', 'cantidad', 'stockAnterior', 'stockNuevo', 'motivo', 'usuario'],
   registro: ['fecha', 'usuario', 'accion', 'pacienteId', 'detalle'],
   citas: ['eventId', 'fecha', 'estado', 'pacienteId', 'actualizadoPor', 'actualizadoEl'],
-  cobros: ['id', 'citaId', 'pacienteId', 'nombre', 'fecha', 'concepto', 'total', 'estado', 'registradoPor', 'registradoEl'],
+  cobros: ['id', 'citaId', 'pacienteId', 'nombre', 'fecha', 'concepto', 'total', 'estado', 'registradoPor', 'registradoEl',
+    'items'], // items: servicios y productos cobrados (JSON)
   pagos: ['id', 'cobroId', 'fecha', 'monto', 'medio', 'estado', 'registradoPor', 'registradoEl']
 };
 
@@ -552,6 +553,11 @@ function ensureSheet_(name) {
     sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
     sh.getRange(2, 1, sh.getMaxRows() - 1, headers.length).setNumberFormat('@');
+  } else if (sh.getLastColumn() < SHEETS[name].length) { // columnas agregadas en una versión posterior
+    const from = sh.getLastColumn() + 1;
+    const extra = SHEETS[name].slice(from - 1);
+    sh.getRange(1, from, 1, extra.length).setValues([extra]).setFontWeight('bold');
+    sh.getRange(2, from, sh.getMaxRows() - 1, extra.length).setNumberFormat('@');
   }
   return sh;
 }
