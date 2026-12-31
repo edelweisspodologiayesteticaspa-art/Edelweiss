@@ -971,11 +971,11 @@
     /* ---------- Formulario de paciente ---------- */
     // Opciones frecuentes; lo que no esté en la lista se escribe en «Otros».
     const HEALTH_OPTIONS = {
-      alergias: ["Ninguna", "Penicilina", "Antiinflamatorios (AINE)", "Sulfas", "Anestesia local", "Látex", "Yodo", "Esparadrapo"],
-      medicamentos: ["Ninguno", "Metformina", "Insulina", "Losartán", "Enalapril", "Aspirina", "Anticoagulantes", "Atorvastatina", "Corticoides"],
-      antecedentes: ["Ninguno", "Problemas circulatorios", "Várices", "Neuropatía", "Problemas del corazón", "Enfermedad renal", "Artritis", "Cirugía en el pie", "Embarazo"]
+      alergias: ["Niega", "Ninguna", "Penicilina", "Antiinflamatorios (AINE)", "Sulfas", "Anestesia local", "Látex", "Yodo", "Esparadrapo"],
+      medicamentos: ["Niega", "Ninguno", "Metformina", "Insulina", "Losartán", "Enalapril", "Aspirina", "Anticoagulantes", "Atorvastatina", "Corticoides"],
+      antecedentes: ["Niega", "Ninguno", "Problemas circulatorios", "Várices", "Neuropatía", "Problemas del corazón", "Enfermedad renal", "Artritis", "Cirugía en el pie", "Embarazo"]
     };
-    const isNone = (v) => /^ningun[oa]$/i.test((v || "").trim());
+    const isNone = (v) => /^(niega|ningun[oa])$/i.test((v || "").trim());
     const pickers = Object.entries(HEALTH_OPTIONS).map(([name, options]) => {
       const field = $("#patient-form").elements[name];
       const checks = options.map((o) => el("input", { type: "checkbox", value: o }));
@@ -986,12 +986,13 @@
         field.value = [...checks.filter((c) => c.checked).map((c) => c.value), other.value.trim()].filter(Boolean).join(", ");
         showCount();
       };
+      const clearNone = () => checks.filter((x) => isNone(x.value)).forEach((x) => (x.checked = false));
       checks.forEach((c) => c.addEventListener("change", () => {
         if (c.checked && isNone(c.value)) { checks.forEach((x) => (x.checked = x === c)); other.value = ""; }
-        else if (c.checked) checks[0].checked = false;
+        else if (c.checked) clearNone();
         sync();
       }));
-      other.addEventListener("input", () => { if (other.value.trim()) checks[0].checked = false; sync(); });
+      other.addEventListener("input", () => { if (other.value.trim()) clearNone(); sync(); });
       const label = field.closest("label");
       const box = el("details", { class: "instruction-picker full" },
         el("summary", {}, el("span", {}, label.firstChild.textContent.trim()), count),
