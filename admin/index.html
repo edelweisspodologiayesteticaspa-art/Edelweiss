@@ -70,7 +70,7 @@
     .instruction-picker summary small { color:#5b6670; font-size:12px; font-weight:500; text-align:right; }
     .instruction-options { display:grid; gap:2px; max-height:280px; overflow-y:auto; padding:8px 12px 12px; border-top:1px solid var(--border); }
     .instruction-options label { flex-direction:row; align-items:flex-start; gap:8px; padding:6px 0; color:var(--ink); font-size:13px; font-weight:500; line-height:1.4; }
-    .instruction-options input { width:18px; min-height:18px; padding:0; margin:1px 0 0; flex:0 0 auto; }
+    .instruction-options input[type=checkbox] { width:18px; min-height:18px; padding:0; margin:1px 0 0; flex:0 0 auto; }
     .empty { padding:24px; text-align:center; color:#5b6670; }
     .topnav { margin-left:auto; display:flex; gap:4px; }
     .topnav button { min-height:38px; padding:0 14px; border:0; border-radius:999px; background:transparent; color:rgba(255,255,255,.8); font:inherit; font-weight:700; cursor:pointer; }
@@ -368,7 +368,7 @@
         <div id="doc-list" class="list"></div>
       </div>
 
-      <div data-panel="datos" hidden><div class="card"><dl id="p-data"></dl></div></div>
+      <div data-panel="datos" hidden id="p-data"></div>
     </section>
 
     <!-- Inventario: lista -->
@@ -811,12 +811,58 @@
     }
 
     /* ---------- Formulario de paciente ---------- */
-    function openForm(p) {
+    // Opciones frecuentes; lo que no esté en la lista se escribe en «Otros».
+    const HEALTH_OPTIONS = {
+      alergias: ["Ninguna", "Penicilina", "Antiinflamatorios (AINE)", "Sulfas", "Anestesia local", "Látex", "Yodo", "Esparadrapo"],
+      medicamentos: ["Ninguno", "Metformina", "Insulina", "Losartán", "Enalapril", "Aspirina", "Anticoagulantes", "Atorvastatina", "Corticoides"],
+      antecedentes: ["Ninguno", "Problemas circulatorios", "Várices", "Neuropatía", "Problemas del corazón", "Enfermedad renal", "Artritis", "Cirugía en el pie", "Embarazo"]
+    };
+    const isNone = (v) => /^ningun[oa]$/i.test((v || "").trim());
+    const pickers = Object.entries(HEALTH_OPTIONS).map(([name, options]) => {
+      const field = $("#patient-form").elements[name];
+      const checks = options.map((o) => el("input", { type: "checkbox", value: o }));
+      const other = el("input", { type: "text", placeholder: "Otros: escriba separando con comas" });
+      const count = el("small", {});
+      const showCount = () => (count.textContent = field.value.trim() || "Seleccione una o más");
+      const sync = () => {
+        field.value = [...checks.filter((c) => c.checked).map((c) => c.value), other.value.trim()].filter(Boolean).join(", ");
+        showCount();
+      };
+      checks.forEach((c) => c.addEventListener("change", () => {
+        if (c.checked && isNone(c.value)) { checks.forEach((x) => (x.checked = x === c)); other.value = ""; }
+        else if (c.checked) checks[0].checked = false;
+        sync();
+      }));
+      other.addEventListener("input", () => { if (other.value.trim()) checks[0].checked = false; sync(); });
+      const label = field.closest("label");
+      const box = el("details", { class: "instruction-picker full" },
+        el("summary", {}, el("span", {}, label.firstChild.textContent.trim()), count),
+        el("div", { class: "instruction-options", role: "group", "aria-label": label.firstChild.textContent.trim() },
+          checks.map((c) => el("label", {}, c, c.value)), other));
+      field.hidden = true;
+      label.replaceWith(box, field);
+      return () => { // marca lo ya guardado; el texto original no cambia hasta que se edite
+        const parts = field.value.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
+        const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+        checks.forEach((c) => (c.checked = parts.some((x) => same(x, c.value))));
+        other.value = parts.filter((x) => !options.some((o) => same(o, x))).join(", ");
+        box.open = false;
+        showCount();
+      };
+    });
+
+    function fillPatientForm(p) {
       const form = $("#patient-form");
       form.reset();
       form.elements.id.value = p ? p.id : "";
       if (p) Object.keys(p).forEach((k) => form.elements[k] && k !== "id" && (form.elements[k].value = p[k]));
-      $("#form-title").textContent = p ? "Editar paciente" : "Nuevo paciente";
+      pickers.forEach((load) => load());
+    }
+
+    function openForm() {
+      const form = $("#patient-form");
+      $("#view-form").append(form);
+      fillPatientForm(null);
       show("view-form");
       form.elements.nombres.focus();
     }
@@ -850,13 +896,11 @@
       $("#p-alerts").replaceChildren(
         ...[p.diabetes === "Sí" && el("span", { class: "tag warn" }, "Diabético"),
           p.hipertension === "Sí" && el("span", { class: "tag warn" }, "Hipertenso"),
-          p.alergias && el("span", { class: "tag warn" }, "Alergias: " + p.alergias)].filter(Boolean)
+          p.alergias && !isNone(p.alergias) && el("span", { class: "tag warn" }, "Alergias: " + p.alergias)].filter(Boolean)
       );
 
-      const labels = { nombres: "Nombres", apellidos: "Apellidos", dni: "DNI", fechaNacimiento: "Nacimiento", sexo: "Sexo",
-        telefono: "Teléfono", email: "Correo", direccion: "Dirección", diabetes: "Diabetes", hipertension: "Hipertensión",
-        alergias: "Alergias", medicamentos: "Medicamentos", antecedentes: "Otros antecedentes" };
-      $("#p-data").replaceChildren(...Object.entries(labels).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, p[k] || "—")]));
+      fillPatientForm(p);
+      $("#p-data").append($("#patient-form")); // se edita en la misma pestaña
 
       const hl = { evaluacion: "Evaluación", diagnostico: "Diagnóstico", tratamiento: "Tratamiento", indicaciones: "Indicaciones", proximoControl: "Próximo control" };
       $("#history-list").replaceChildren(
@@ -1296,11 +1340,11 @@
       else if (b.dataset.go === "cobros") openCobros();
       else { show("view-list"); loadList(); }
     }));
-    $("#btn-new").addEventListener("click", () => openForm(null));
-    $("#btn-edit").addEventListener("click", () => openForm(current.paciente));
+    $("#btn-new").addEventListener("click", () => openForm());
+    $("#btn-edit").addEventListener("click", () => document.querySelector('.tabs [data-tab="datos"]').click());
     $("#search").addEventListener("input", renderList);
     $("#patient-back").addEventListener("click", () => show("view-list"));
-    $("#form-back").addEventListener("click", () => (current && $("#patient-form").elements.id.value ? show("view-patient") : show("view-list")));
+    $("#form-back").addEventListener("click", () => show("view-list"));
 
     $("#btn-logout").addEventListener("click", () => {
       sessionStorage.removeItem("edw-token");
