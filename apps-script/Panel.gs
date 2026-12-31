@@ -10,6 +10,9 @@ const SHEETS = {
     'direccion', 'diabetes', 'hipertension', 'alergias', 'medicamentos', 'antecedentes', 'carpetaId'],
   historias: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
     'proximoControl', 'profesional', 'registradoPor', 'registradoEl'],
+  // Versión anterior de cada atención editada (la historia clínica no pierde nada).
+  historias_cambios: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
+    'proximoControl', 'profesional', 'registradoPor', 'registradoEl', 'editadoPor', 'editadoEl'],
   documentos: ['id', 'pacienteId', 'fecha', 'nombre', 'tipo', 'descripcion', 'archivoId', 'url', 'subidoPor', 'momento'],
   productos: ['id', 'nombre', 'categoria', 'unidad', 'stock', 'stockMinimo', 'costo', 'precio', 'notas', 'activo', 'creadoEl'],
   movimientos: ['id', 'productoId', 'fecha', 'tipo', 'cantidad', 'stockAnterior', 'stockNuevo', 'motivo', 'usuario'],
@@ -74,8 +77,12 @@ function getPatient(id) {
   assertAdmin_();
   const p = findPatient_(id);
   delete p._row;
+  ensureSheet_('historias_cambios');
+  const editado = {};
+  readAll_('historias_cambios').forEach(function (c) { editado[c.id] = c.editadoEl; });
   const historias = readAll_('historias').filter(function (h) { return h.pacienteId === id; })
     .map(strip_).sort(function (a, b) { return (b.fecha + b.registradoEl).localeCompare(a.fecha + a.registradoEl); });
+  historias.forEach(function (h) { h.editadoEl = editado[h.id] || ''; });
   const documentos = readAll_('documentos').filter(function (d) { return d.pacienteId === id; })
     .map(strip_).sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
   return { paciente: p, historias: historias, documentos: documentos };
@@ -123,6 +130,23 @@ function addHistory(pacienteId, data) {
     sheet_('historias').appendRow(toRow_('historias', rec));
     log_(email, 'registrar atención', pacienteId, d.fecha + ' · ' + d.motivo);
     return rec.id;
+  });
+}
+
+// Corrige una atención. Antes de cambiarla copia la versión anterior a "historias_cambios".
+function updateHistory(id, data) {
+  const email = assertAdmin_();
+  const d = clean_(data, HISTORY_FIELDS);
+  if (!d.fecha || !d.motivo.trim() || !d.tratamiento.trim()) {
+    throw new Error('Fecha, motivo y tratamiento son obligatorios.');
+  }
+  return withLock_(function () {
+    const cur = readAll_('historias').filter(function (h) { return h.id === String(id); })[0];
+    if (!cur) throw new Error('Atención no encontrada.');
+    ensureSheet_('historias_cambios').appendRow(toRow_('historias_cambios', Object.assign({}, cur, { editadoPor: email, editadoEl: now_() })));
+    sheet_('historias').getRange(cur._row, 1, 1, SHEETS.historias.length).setValues([toRow_('historias', Object.assign({}, cur, d))]);
+    log_(email, 'editar atención', cur.pacienteId, d.fecha + ' · ' + d.motivo);
+    return cur.id;
   });
 }
 

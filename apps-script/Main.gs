@@ -16,6 +16,7 @@ const ADMIN_API = {
   getPatient: getPatient,
   savePatient: savePatient,
   addHistory: addHistory,
+  updateHistory: updateHistory,
   uploadDocument: uploadDocument,
   listProducts: listProducts,
   saveProduct: saveProduct,

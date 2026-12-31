@@ -340,7 +340,7 @@
 
       <div data-panel="historia">
         <details class="card" id="new-history">
-          <summary>+ Registrar atención</summary>
+          <summary id="history-title">+ Registrar atención</summary>
           <form id="history-form" class="grid">
             <label>Fecha *<input name="fecha" type="date" required></label>
             <label>Profesional<input name="profesional" value="Guillermo Rojas" readonly></label>
@@ -365,10 +365,10 @@
             </details>
             <input type="hidden" name="indicaciones">
             <label>Próximo control<input name="proximoControl" type="date"></label>
-            <div class="actions full"><button class="btn primary" type="submit">Guardar atención</button></div>
+            <div class="actions full"><button class="btn" type="button" id="history-cancel" hidden>Cancelar</button><button class="btn primary" type="submit">Guardar atención</button></div>
           </form>
         </details>
-        <p class="muted">Las atenciones guardadas no se editan ni se borran: si hay que corregir algo, registre una nueva atención aclarándolo.</p>
+        <p class="muted">Puede corregir una atención con «Editar»; la versión anterior queda guardada en la hoja «historias_cambios».</p>
         <div id="history-list"></div>
       </div>
 
@@ -621,6 +621,7 @@
           const rec = { ...d, id: uid(), fechaRegistro: now() }; db.pacientes.push(rec); return rec.id;
         },
         addHistory: (pid, d) => { db.historias.push({ ...d, id: uid(), pacienteId: pid, registradoPor: user, registradoEl: now() }); return true; },
+        updateHistory: (id, d) => { Object.assign(find("historias", id, "Atención"), d, { editadoEl: now() }); return id; },
         uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, momento: f.momento, url: "#" }); return true; },
         listProducts: () => db.productos,
         saveProduct: (d) => {
@@ -942,9 +943,10 @@
         ...(historias.length ? historias.map((h) =>
           el("article", { class: "card entry" },
             el("h3", {}, `${h.fecha} · ${h.motivo}`),
-            el("p", { class: "meta" }, [h.profesional, "registrado " + h.registradoEl].filter(Boolean).join(" · ")),
+            el("p", { class: "meta" }, [h.profesional, "registrado " + h.registradoEl, h.editadoEl && "editado " + h.editadoEl].filter(Boolean).join(" · ")),
             el("dl", {}, Object.entries(hl).filter(([k]) => h[k]).flatMap(([k, l]) => [el("dt", {}, l), el("dd", {}, h[k])])),
             el("div", { class: "history-actions" },
+              el("button", { class: "btn", type: "button", onclick: () => editHistory(h) }, "Editar"),
               el("button", { class: "btn", type: "button", onclick: () => printHistoryPdf(h) }, "Imprimir / guardar PDF"),
               el("button", { class: "btn primary", type: "button", onclick: () => openHistoryWhatsApp(h) }, "Abrir WhatsApp")
             ),
@@ -961,13 +963,51 @@
           )) : [el("p", { class: "empty" }, "Sin documentos.")])
       );
 
-      const hf = $("#history-form");
-      hf.reset();
-      syncHomeInstructions();
-      hf.elements.fecha.value = today();
+      resetHistoryForm();
       $("#new-history").open = historias.length === 0;
       $("#doc-form").reset();
     }
+
+    let editingHistory = null; // id de la atención que se está corrigiendo
+
+    function resetHistoryForm() {
+      const f = $("#history-form");
+      editingHistory = null;
+      f.querySelectorAll("[data-extra]").forEach((x) => x.remove());
+      f.reset();
+      syncHomeInstructions();
+      f.elements.fecha.value = today();
+      $("#history-title").textContent = "+ Registrar atención";
+      f.querySelector("[type=submit]").textContent = "Guardar atención";
+      $("#history-cancel").hidden = true;
+    }
+
+    function editHistory(h) {
+      resetHistoryForm();
+      const f = $("#history-form");
+      editingHistory = h.id;
+      // Lo guardado que no esté en las listas actuales se agrega como opción, para no perderlo.
+      if (![...f.elements.motivo.options].some((o) => o.value === h.motivo)) f.elements.motivo.append(el("option", { "data-extra": "" }, h.motivo));
+      ["fecha", "motivo", "evaluacion", "diagnostico", "tratamiento", "proximoControl"].forEach((k) => (f.elements[k].value = h[k] || ""));
+      if (h.profesional) f.elements.profesional.value = h.profesional;
+      const box = $("#home-instructions .instruction-options");
+      (h.indicaciones || "").split("\n").map((x) => x.trim()).filter(Boolean).forEach((line) => {
+        let check = [...box.querySelectorAll("input")].find((c) => c.value === line);
+        if (!check) {
+          check = el("input", { name: "homeInstruction", type: "checkbox", value: line });
+          box.append(el("label", { "data-extra": "" }, check, line));
+        }
+        check.checked = true;
+      });
+      syncHomeInstructions();
+      $("#history-title").textContent = `Editar atención del ${h.fecha}`;
+      f.querySelector("[type=submit]").textContent = "Guardar cambios";
+      $("#history-cancel").hidden = false;
+      $("#new-history").open = true;
+      $("#new-history").scrollIntoView({ block: "start" });
+    }
+
+    $("#history-cancel").addEventListener("click", () => { resetHistoryForm(); $("#new-history").open = false; });
 
     document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
       document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
@@ -977,8 +1017,9 @@
     $("#history-form").addEventListener("submit", (ev) => {
       ev.preventDefault();
       busy(ev.target.querySelector("[type=submit]"), async () => {
-        await api("addHistory", current.paciente.id, formData(ev.target));
-        toast("Atención guardada");
+        if (editingHistory) await api("updateHistory", editingHistory, formData(ev.target));
+        else await api("addHistory", current.paciente.id, formData(ev.target));
+        toast(editingHistory ? "Atención corregida" : "Atención guardada");
         await openPatient(current.paciente.id);
       });
     });
