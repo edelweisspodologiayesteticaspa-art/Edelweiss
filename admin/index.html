@@ -136,6 +136,20 @@
     .line .link { min-height:42px; }
     .lines-foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; }
     .lines-foot strong { font-size:20px; color:var(--primary); }
+    .btn.paid { border-color:#2E9E6B; background:#e3f4ec; color:#1d6b47; letter-spacing:.04em; }
+    .sent { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .btn.due { border-color:var(--danger); background:#fde8e6; color:var(--danger); }
+    .btn.danger { color:var(--danger); }
+    .patient { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 16px; border:1px solid var(--border); border-radius:14px; background:#fff; }
+    .patient:hover { border-color:var(--green); }
+    .patient-open { display:flex; align-items:center; gap:14px; min-width:0; padding:4px 0; border:0; background:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+    .patient-open strong { display:block; font-size:16px; text-transform:capitalize; }
+    .patient-open small { display:block; margin-top:2px; color:#5b6670; }
+    .avatar { display:grid; place-items:center; flex:0 0 46px; height:46px; border-radius:50%; background:var(--soft); color:var(--primary); font-weight:800; text-transform:uppercase; }
+    .patient .tags { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+    .patient .tags:empty { display:none; }
+    .patient .acts { display:flex; flex-wrap:wrap; gap:6px; }
+    .patient .acts .btn { min-height:36px; padding:0 13px; font-size:13px; }
     .phone-form { display:flex; gap:6px; }
     .phone-form input { width:150px; min-height:34px; padding:4px 10px; }
     .appt.now { box-shadow:0 0 0 2px var(--green); }
@@ -175,6 +189,7 @@
     @media (max-width:640px) {
       .grid, .filters, .quick-add { grid-template-columns:1fr; }
       .pay-form { grid-template-columns:1fr 1fr; }
+      .patient { grid-template-columns:1fr; }
       .line { grid-template-columns:1fr 1fr; }
       .line > label:first-child { grid-column:1 / -1; }
       .line .sum { justify-content:flex-start; }
@@ -313,7 +328,17 @@
     <!-- Lista de pacientes -->
     <section id="view-list" hidden>
       <div class="bar"><h1>Pacientes</h1><button class="btn primary" id="btn-new" type="button">+ Nuevo paciente</button></div>
-      <input id="search" type="search" placeholder="Buscar por nombre, DNI o teléfono" aria-label="Buscar paciente">
+      <div class="filters">
+        <input id="search" type="search" placeholder="Buscar por nombre, DNI o teléfono" aria-label="Buscar paciente" style="margin:0">
+        <select id="patient-filter" aria-label="Filtrar pacientes">
+          <option value="todos">Todos</option>
+          <option value="diabetes">Con diabetes</option>
+          <option value="control">Con próximo control</option>
+          <option value="nuevos">Sin atenciones</option>
+          <option value="eliminados">Eliminados</option>
+        </select>
+      </div>
+      <p class="muted" id="patient-count" style="margin:0 0 10px"></p>
       <div id="patient-list" class="list"><p class="empty">Cargando…</p></div>
     </section>
 
@@ -635,7 +660,12 @@
           find("cobros", id, "Cobro").items.forEach((i) => i.descontado && move(i.productoId, "entrada", i.descontado, "Cobro anulado"));
           db.cobros = db.cobros.filter((c) => c.id !== id); return true;
         },
-        listPatients: () => db.pacientes,
+        listPatients: (eliminados) => db.pacientes.filter((p) => Boolean(p.eliminadoEl) === (eliminados === true)).map((p) => {
+          const h = db.historias.filter((x) => x.pacienteId === p.id).sort((a, b) => b.fecha.localeCompare(a.fecha))[0] || {};
+          return { ...p, ultimaAtencion: h.fecha || "", proximoControl: h.proximoControl || "" };
+        }),
+        deletePatient: (id) => { find("pacientes", id, "Paciente").eliminadoEl = now(); return true; },
+        restorePatient: (id) => { find("pacientes", id, "Paciente").eliminadoEl = ""; return true; },
         getPatient: (id) => ({
           paciente: find("pacientes", id, "Paciente"),
           historias: db.historias.filter((h) => h.pacienteId === id).sort((a, b) => (b.fecha + b.registradoEl).localeCompare(a.fecha + a.registradoEl)),
@@ -648,6 +678,7 @@
         },
         addHistory: (pid, d) => { db.historias.push({ ...d, id: uid(), pacienteId: pid, registradoPor: user, registradoEl: now() }); return true; },
         updateHistory: (id, d) => { Object.assign(find("historias", id, "Atención"), d, { editadoEl: now() }); return id; },
+        setSummarySent: (id, sent) => (find("historias", id, "Atención").resumenEnviadoEl = sent ? now() : ""),
         uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, momento: f.momento, url: "#" }); return true; },
         listProducts: () => db.productos,
         saveProduct: (d) => {
@@ -679,7 +710,7 @@
             const id = date + "-" + i, pacienteId = (db.vinc || {})[id] || pid;
             const phone = tel || (db.pacientes.find((p) => p.id === pacienteId) || {}).telefono || "";
             return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada",
-              cobro: db.cobros.filter((c) => c.citaId === id).map(cobroView)[0] || null };
+              cobro: db.cobros.filter((c) => c.citaId === id || (!c.citaId && c.fecha === date && c.pacienteId && c.pacienteId === pacienteId)).map(cobroView)[0] || null };
           }).sort((a, b) => a.start.localeCompare(b.start)) };
         },
         createAppointment: (d) => {
@@ -873,33 +904,63 @@
       const message = messageParts.join("\n\n");
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
       window.open(url, "_blank", "noopener,noreferrer");
+      return true;
     }
 
     /* ---------- Lista ---------- */
     async function loadList() {
       try {
         patients = await api("listPatients");
+        if ($("#patient-filter").value === "eliminados") deletedPatients = await api("listPatients", true);
         renderList();
       } catch (e) {
         $("#patient-list").replaceChildren(el("p", { class: "empty" }, "No se pudo cargar: " + e.message));
       }
     }
 
+    let deletedPatients = [];
+
     function renderList() {
       const q = $("#search").value.trim().toLowerCase();
       const qDigits = /^[+\d\s-]{4,}$/.test(q) ? q.replace(/\D/g, "") : ""; // celular con o sin espacios
-      const items = patients
+      const filter = $("#patient-filter").value;
+      const deleted = filter === "eliminados";
+      const keep = { diabetes: (p) => p.diabetes === "Sí", control: (p) => p.proximoControl >= isoDate(limaNow()), nuevos: (p) => !p.ultimaAtencion }[filter] || (() => true);
+      const items = (deleted ? deletedPatients : patients)
+        .filter(keep)
         .filter((p) => !q || [p.nombres, p.apellidos, p.dni, p.telefono].join(" ").toLowerCase().includes(q) || (qDigits && (p.telefono || "").replace(/\D/g, "").includes(qDigits)))
-        .sort((a, b) => (a.apellidos + a.nombres).localeCompare(b.apellidos + b.nombres, "es"));
+        .sort((a, b) => (a.nombres + " " + a.apellidos).localeCompare(b.nombres + " " + b.apellidos, "es"));
 
-      $("#patient-list").replaceChildren(
-        ...(items.length ? items.map((p) =>
-          el("button", { class: "row", type: "button", onclick: () => openPatient(p.id) },
-            el("span", {}, el("strong", {}, `${p.apellidos}, ${p.nombres}`), el("br"),
-              el("small", {}, [p.dni && "DNI " + p.dni, p.telefono].filter(Boolean).join(" · ") || "Sin datos de contacto")),
-            p.diabetes === "Sí" ? el("span", { class: "tag warn" }, "Diabético") : null
-          )) : [el("p", { class: "empty" }, patients.length ? "Sin resultados." : "Aún no hay pacientes. Use «+ Nuevo paciente».")])
-      );
+      $("#patient-count").textContent = `${items.length} ${items.length === 1 ? "paciente" : "pacientes"}`;
+      $("#patient-list").replaceChildren(...(items.length ? items.map((p) => patientCard(p, deleted))
+        : [el("p", { class: "empty" }, deleted ? "No hay fichas eliminadas." : patients.length ? "Sin resultados." : "Aún no hay pacientes. Use «+ Nuevo paciente».")]));
+    }
+
+    const shortDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("es-PE", { day: "numeric", month: "short", year: "numeric" });
+
+    function patientCard(p, deleted) {
+      const name = `${p.nombres} ${p.apellidos}`.trim();
+      const tel = formatPhone(p.telefono), digits = tel.replace(/\D/g, "");
+      const telOk = /^\+/.test(tel) && digits.length >= 10 && digits.length <= 15;
+      const open = (tab) => async () => { await openPatient(p.id); $(`.tabs [data-tab="${tab}"]`).click(); };
+      const act = (fn, msg) => (ev) => busy(ev.currentTarget, async () => { await api(fn, p.id); toast(msg); await loadList(); });
+      return el("div", { class: "patient" },
+        el("button", { class: "patient-open", type: "button", onclick: open("historia") },
+          el("span", { class: "avatar", "aria-hidden": "true" }, (p.nombres[0] || "") + (p.apellidos[0] || "")),
+          el("span", {}, el("strong", {}, name),
+            el("small", {}, [tel || "Sin celular", p.dni && "DNI " + p.dni].filter(Boolean).join(" · ")),
+            el("small", {}, p.ultimaAtencion ? "Última atención: " + shortDate(p.ultimaAtencion) : "Sin atenciones registradas"),
+            el("span", { class: "tags" },
+              p.diabetes === "Sí" ? el("span", { class: "tag warn" }, "Diabético") : null,
+              tel && !telOk ? el("span", { class: "tag warn" }, "Revisar celular") : null,
+              p.proximoControl >= isoDate(limaNow()) ? el("span", { class: "tag" }, "Control: " + shortDate(p.proximoControl)) : null))),
+        el("div", { class: "acts" }, deleted
+          ? el("button", { class: "btn primary", type: "button", onclick: act("restorePatient", "Ficha recuperada") }, "Recuperar")
+          : [telOk ? el("a", { class: "btn wa", href: "https://wa.me/" + digits, target: "_blank", rel: "noopener" }, "WhatsApp") : null,
+            el("button", { class: "btn", type: "button", onclick: open("datos") }, "Editar"),
+            el("button", { class: "btn danger", type: "button", onclick: (ev) => {
+              if (confirm(`¿Eliminar la ficha de ${name}?\n\nSe quitará de la lista. Su historia no se borra y puede recuperarla en el filtro «Eliminados».`)) act("deletePatient", "Ficha eliminada")(ev);
+            } }, "Eliminar")]));
     }
 
     /* ---------- Formulario de paciente ---------- */
@@ -1004,9 +1065,9 @@
             el("div", { class: "history-actions" },
               el("button", { class: "btn", type: "button", onclick: () => editHistory(h) }, "Editar"),
               el("button", { class: "btn", type: "button", onclick: () => printHistoryPdf(h) }, "Imprimir / guardar PDF"),
-              el("button", { class: "btn primary", type: "button", onclick: () => openHistoryWhatsApp(h) }, "Abrir WhatsApp")
+              summaryControls(h)
             ),
-            el("p", { class: "muted" }, "WhatsApp abrirá el mensaje con el diagnóstico y las indicaciones para casa; revise y pulse Enviar. Para compartir el PDF, guárdelo y adjúntelo manualmente.")
+            el("p", { class: "muted" }, "WhatsApp abrirá el mensaje con el diagnóstico y las indicaciones para casa; revise, pulse Enviar y al volver confirme el envío. Para compartir el PDF, guárdelo y adjúntelo manualmente.")
           )) : [el("p", { class: "empty" }, "Sin atenciones registradas.")])
       );
 
@@ -1022,6 +1083,34 @@
       resetHistoryForm();
       $("#new-history").open = historias.length === 0;
       $("#doc-form").reset();
+    }
+
+    // Botón del resumen por WhatsApp. WhatsApp no avisa si el mensaje salió, por eso se pregunta al volver.
+    function summaryControls(h) {
+      const box = el("div", { class: "sent" });
+      const mark = (sent) => (ev) => busy(ev.currentTarget, async () => {
+        h.resumenEnviadoEl = await api("setSummarySent", h.id, sent);
+        toast(sent ? "Resumen marcado como enviado" : "Resumen marcado como no enviado");
+        draw();
+      });
+      const send = () => { if (openHistoryWhatsApp(h)) draw(true); };
+      const draw = (asking) => {
+        const sentAt = h.resumenEnviadoEl;
+        const outdated = sentAt && h.editadoEl > sentAt; // se corrigió después de enviarlo
+        box.replaceChildren(...(asking ? [
+          el("strong", {}, "¿Envió el resumen?"),
+          el("button", { class: "btn primary", type: "button", onclick: mark(true) }, "Sí, enviado"),
+          el("button", { class: "btn", type: "button", onclick: () => draw() }, "No")
+        ] : sentAt && !outdated ? [
+          el("button", { class: "btn paid", type: "button", title: "Pulse para volver a enviarlo", onclick: send }, "✓ Resumen enviado"),
+          el("small", { class: "muted" }, sentAt),
+          el("button", { class: "link", type: "button", onclick: mark(false) }, "Deshacer")
+        ] : [
+          el("button", { class: "btn primary", type: "button", onclick: send }, outdated ? "Enviar resumen corregido" : "Abrir WhatsApp")
+        ]));
+      };
+      draw();
+      return box;
     }
 
     let editingHistory = null; // id de la atención que se está corrigiendo
@@ -1307,8 +1396,8 @@
         !opts.compact && a.estado !== "no_asistio" && a.estado !== "atendida" ? el("button", { class: "btn", type: "button", onclick: () => setState(a, "no_asistio", after) }, "No asistió") : null,
         !opts.compact && a.estado !== "programada" ? el("button", { class: "link", type: "button", onclick: () => setState(a, "programada", after) }, "Deshacer") : null,
         !opts.compact && !a.cobro && a.estado === "atendida" ? el("button", { class: "btn primary", type: "button", onclick: () => openCobro(a) }, "Cobrar") : null,
-        !opts.compact && a.cobro ? el("button", { class: "link", type: "button", onclick: () => openCobros(a.date) },
-          a.cobro.saldo > 0 ? `Debe ${soles(a.cobro.saldo)}` : `Pagado ${soles(a.cobro.total)}`) : null,
+        !opts.compact && a.cobro ? el("button", { class: "btn " + (a.cobro.saldo > 0 ? "due" : "paid"), type: "button", title: `Total ${soles(a.cobro.total)}. Ver en Cobros`, onclick: () => openCobros(a.date) },
+          a.cobro.saldo > 0 ? `DEBE ${soles(a.cobro.saldo)}` : "PAGADO") : null,
         a.pacienteId ? el("button", { class: "link", type: "button", onclick: () => openPatient(a.pacienteId) }, "Ver ficha")
           : el("button", { class: "link", type: "button", onclick: () => createFromAppt(a) }, "Crear ficha"));
       const card = el("div", { class: "appt", style: `--c:${st.color}` },
@@ -1609,6 +1698,7 @@
     $("#btn-new").addEventListener("click", () => openForm());
     $("#btn-edit").addEventListener("click", () => document.querySelector('.tabs [data-tab="datos"]').click());
     $("#search").addEventListener("input", renderList);
+    $("#patient-filter").addEventListener("change", (ev) => (ev.target.value === "eliminados" ? loadList() : renderList()));
     $("#patient-back").addEventListener("click", () => show("view-list"));
     $("#form-back").addEventListener("click", () => show("view-list"));
 

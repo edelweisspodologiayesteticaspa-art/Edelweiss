@@ -7,9 +7,11 @@
 
 const SHEETS = {
   pacientes: ['id', 'fechaRegistro', 'nombres', 'apellidos', 'dni', 'fechaNacimiento', 'sexo', 'telefono', 'email',
-    'direccion', 'diabetes', 'hipertension', 'alergias', 'medicamentos', 'antecedentes', 'carpetaId'],
+    'direccion', 'diabetes', 'hipertension', 'alergias', 'medicamentos', 'antecedentes', 'carpetaId',
+    'eliminadoEl'], // con fecha = ficha eliminada de la lista (se puede recuperar)
   historias: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
-    'proximoControl', 'profesional', 'registradoPor', 'registradoEl'],
+    'proximoControl', 'profesional', 'registradoPor', 'registradoEl',
+    'resumenEnviadoEl'], // cuándo se confirmó el envío del resumen por WhatsApp
   // Versión anterior de cada atención editada (la historia clínica no pierde nada).
   historias_cambios: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
     'proximoControl', 'profesional', 'registradoPor', 'registradoEl', 'editadoPor', 'editadoEl'],
@@ -70,11 +72,37 @@ function setup() {
 
 /* ---------- API (llamada desde Index.html con google.script.run) ---------- */
 
-function listPatients() {
+// Pacientes activos o, con eliminados = true, los que se quitaron de la lista.
+function listPatients(eliminados) {
   assertAdmin_();
-  return readAll_('pacientes').map(function (p) {
+  ensureSheet_('pacientes');
+  const last = {};
+  readAll_('historias').forEach(function (h) {
+    if (!last[h.pacienteId] || h.fecha > last[h.pacienteId].fecha) last[h.pacienteId] = h;
+  });
+  return readAll_('pacientes').filter(function (p) { return Boolean(p.eliminadoEl) === (eliminados === true); }).map(function (p) {
+    const h = last[p.id] || {};
     return { id: p.id, nombres: p.nombres, apellidos: p.apellidos, dni: p.dni, telefono: p.telefono,
-      diabetes: p.diabetes, fechaRegistro: p.fechaRegistro };
+      diabetes: p.diabetes, fechaRegistro: p.fechaRegistro, ultimaAtencion: h.fecha || '', proximoControl: h.proximoControl || '' };
+  });
+}
+
+function activePatients_() {
+  return readAll_('pacientes').filter(function (p) { return !p.eliminadoEl; });
+}
+
+// No borra la historia clínica: solo quita la ficha de la lista.
+function deletePatient(id) { return markDeleted_(id, true); }
+function restorePatient(id) { return markDeleted_(id, false); }
+
+function markDeleted_(id, deleted) {
+  const email = assertAdmin_();
+  return withLock_(function () {
+    ensureSheet_('pacientes');
+    const p = findPatient_(id);
+    sheet_('pacientes').getRange(p._row, SHEETS.pacientes.indexOf('eliminadoEl') + 1).setValue(deleted ? now_() : '');
+    log_(email, deleted ? 'eliminar paciente' : 'recuperar paciente', p.id, p.nombres + ' ' + p.apellidos);
+    return true;
   });
 }
 
@@ -101,8 +129,9 @@ function savePatient(data) {
   return withLock_(function () {
     const all = readAll_('pacientes');
     const id = data && data.id ? String(data.id) : '';
-    if (d.dni && all.some(function (r) { return r.dni === d.dni && r.id !== id; })) {
-      throw new Error('Ya existe un paciente con ese DNI.');
+    const same = d.dni && all.filter(function (r) { return r.dni === d.dni && r.id !== id; })[0];
+    if (same) {
+      throw new Error(same.eliminadoEl ? 'Ese DNI es de una ficha eliminada. Recupérela en Pacientes → Eliminados.' : 'Ya existe un paciente con ese DNI.');
     }
     const sh = sheet_('pacientes');
 
@@ -152,6 +181,20 @@ function updateHistory(id, data) {
     sheet_('historias').getRange(cur._row, 1, 1, SHEETS.historias.length).setValues([toRow_('historias', Object.assign({}, cur, d))]);
     log_(email, 'editar atención', cur.pacienteId, d.fecha + ' · ' + d.motivo);
     return cur.id;
+  });
+}
+
+// WhatsApp no informa si el mensaje salió: lo confirma quien lo envió, desde el panel.
+function setSummarySent(id, sent) {
+  const email = assertAdmin_();
+  return withLock_(function () {
+    ensureSheet_('historias');
+    const h = readAll_('historias').filter(function (r) { return r.id === String(id); })[0];
+    if (!h) throw new Error('Atención no encontrada.');
+    const when = sent ? now_() : '';
+    sheet_('historias').getRange(h._row, SHEETS.historias.indexOf('resumenEnviadoEl') + 1).setValue(when);
+    log_(email, sent ? 'resumen enviado' : 'resumen marcado como no enviado', h.pacienteId, h.fecha + ' · ' + h.motivo);
+    return when;
   });
 }
 
@@ -367,9 +410,13 @@ function getAgenda(dateStr) {
   const states = {};
   citasSheet_();
   readAll_('citas').forEach(function (c) { states[c.eventId] = c; });
-  const patients = readAll_('pacientes');
+  const patients = activePatients_();
   const cobros = {};
-  loadCobros_().forEach(function (c) { if (c.citaId) cobros[c.citaId] = { total: c.total, saldo: c.saldo }; });
+  const sueltos = []; // cobros de ese día hechos con «Nuevo cobro», sin cita vinculada
+  loadCobros_().forEach(function (c) {
+    if (c.citaId) cobros[c.citaId] = { total: c.total, saldo: c.saldo };
+    else if (c.fecha === date) sueltos.push(c);
+  });
 
   const items = CalendarApp.getDefaultCalendar().getEvents(start, end).filter(function (ev) {
     return !ev.isAllDayEvent();
@@ -377,7 +424,7 @@ function getAgenda(dateStr) {
     const id = ev.getId() + '|' + ev.getStartTime().getTime();
     const info = parseAppointment_(ev);
     const saved = states[id] || {};
-    let pacienteId = saved.pacienteId || '';
+    let pacienteId = patients.some(function (p) { return p.id === saved.pacienteId; }) ? saved.pacienteId : '';
     if (!pacienteId && info.isAppointment) {
       const match = findPatientByContact_(patients, info.name, info.phone);
       if (match) pacienteId = match.id;
@@ -399,7 +446,20 @@ function getAgenda(dateStr) {
     };
   });
   items.sort(function (a, b) { return a.start.localeCompare(b.start); });
+  matchLooseCobros_(items, sueltos);
   return { date: date, items: items, libres: freeSlots_(date) };
+}
+
+// Une cada cobro sin cita con la cita del mismo paciente ese día (primero las atendidas).
+function matchLooseCobros_(items, sueltos) {
+  sueltos.forEach(function (c) {
+    const options = items.filter(function (a) {
+      if (!a.isAppointment || a.cobro || a.estado === 'cancelada' || a.estado === 'no_asistio') return false;
+      return c.pacienteId && a.pacienteId ? c.pacienteId === a.pacienteId : normName_(c.nombre) === normName_(a.name);
+    });
+    const a = options.filter(function (x) { return x.estado === 'atendida'; })[0] || options[0];
+    if (a) a.cobro = { total: c.total, saldo: c.saldo };
+  });
 }
 
 // Horarios de atención (SCHEDULE, en Reservas.gs) aún libres ese día. El panel no exige anticipación mínima.
@@ -504,7 +564,7 @@ function createPatientFromAppointment(id, date, name, phone) {
   const full = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!full) throw new Error('La cita no tiene nombre.');
   const pacienteId = withLock_(function () {
-    const existing = findPatientByContact_(readAll_('pacientes'), full, phone);
+    const existing = findPatientByContact_(activePatients_(), full, phone);
     if (existing) return existing.id;
     const parts = full.split(' ');
     const rec = { id: Utilities.getUuid(), fechaRegistro: now_(), nombres: parts.length > 2 ? parts.slice(0, -2).join(' ') : parts[0],
