@@ -1113,7 +1113,8 @@
           el("small", { class: "muted" }, sentAt),
           el("button", { class: "link", type: "button", onclick: mark(false) }, "Deshacer")
         ] : [
-          el("button", { class: "btn primary", type: "button", onclick: send }, outdated ? "Enviar resumen corregido" : "Abrir WhatsApp")
+          el("button", { class: "btn primary", type: "button", onclick: send }, outdated ? "Enviar resumen corregido" : "Abrir WhatsApp"),
+          el("button", { class: "link", type: "button", onclick: mark(true) }, "Ya lo envié")
         ]));
       };
       draw();
