@@ -21,6 +21,7 @@ const ADMIN_API = {
   updateHistory: updateHistory,
   setSummarySent: setSummarySent,
   uploadDocument: uploadDocument,
+  deleteDocument: deleteDocument,
   listProducts: listProducts,
   saveProduct: saveProduct,
   addMovement: addMovement,

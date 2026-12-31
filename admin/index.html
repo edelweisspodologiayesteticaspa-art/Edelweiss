@@ -138,6 +138,10 @@
     .lines-foot strong { font-size:20px; color:var(--primary); }
     .btn.paid { border-color:#2E9E6B; background:#e3f4ec; color:#1d6b47; letter-spacing:.04em; }
     .sent { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+    .doc { cursor:default; flex-wrap:wrap; }
+    .doc a { flex:1 1 240px; min-width:0; color:var(--ink); text-decoration:none; overflow-wrap:anywhere; }
+    .doc a:hover strong { text-decoration:underline; }
+    .doc .btn { min-height:36px; padding:0 13px; font-size:13px; }
     .btn.due { border-color:var(--danger); background:#fde8e6; color:var(--danger); }
     .btn.danger { color:var(--danger); }
     .patient { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px; padding:12px 16px; border:1px solid var(--border); border-radius:14px; background:#fff; }
@@ -680,6 +684,7 @@
         updateHistory: (id, d) => { Object.assign(find("historias", id, "Atención"), d, { editadoEl: now() }); return id; },
         setSummarySent: (id, sent) => (find("historias", id, "Atención").resumenEnviadoEl = sent ? now() : ""),
         uploadDocument: (pid, f) => { db.documentos.unshift({ id: uid(), pacienteId: pid, fecha: now(), nombre: f.name, tipo: f.mimeType, descripcion: f.descripcion, momento: f.momento, url: "#" }); return true; },
+        deleteDocument: (id) => { find("documentos", id, "Archivo"); db.documentos = db.documentos.filter((d) => d.id !== id); return true; },
         listProducts: () => db.productos,
         saveProduct: (d) => {
           if (!d.nombre) throw new Error("El nombre del producto es obligatorio.");
@@ -1074,9 +1079,10 @@
       const stageLabels = { antes: "ANTES", despues: "DESPUÉS" };
       $("#doc-list").replaceChildren(
         ...(documentos.length ? documentos.map((d) =>
-          el("a", { class: "row", href: d.url, target: "_blank", rel: "noopener" },
-            el("span", {}, el("strong", {}, d.nombre), el("br"), el("small", {}, [d.descripcion, d.fecha].filter(Boolean).join(" · "))),
-            el("span", { class: "tag" }, stageLabels[d.momento] || (d.tipo === "application/pdf" ? "PDF" : "Imagen"))
+          el("div", { class: "row doc" },
+            el("a", { href: d.url, target: "_blank", rel: "noopener" }, el("strong", {}, d.nombre), el("br"), el("small", {}, [d.descripcion, d.fecha].filter(Boolean).join(" · "))),
+            el("span", { class: "tag" }, stageLabels[d.momento] || (d.tipo === "application/pdf" ? "PDF" : "Imagen")),
+            el("button", { class: "btn danger", type: "button", "aria-label": "Eliminar " + d.nombre, onclick: (ev) => deleteDoc(d, ev.currentTarget) }, "Eliminar")
           )) : [el("p", { class: "empty" }, "Sin documentos.")])
       );
 
@@ -1168,6 +1174,15 @@
         await openPatient(current.paciente.id);
       });
     });
+
+    function deleteDoc(d, button) {
+      if (!confirm(`¿Eliminar «${d.nombre}»${d.descripcion ? " (" + d.descripcion + ")" : ""}?\n\nSe quita de la ficha y va a la papelera de Google Drive, donde puede recuperarse durante 30 días.`)) return;
+      busy(button, async () => {
+        await api("deleteDocument", d.id);
+        toast("Archivo eliminado");
+        await openPatient(current.paciente.id);
+      });
+    }
 
     // Primero los casos que ya tienen archivos (para subir el «después»), luego los servicios.
     function resetDocForm() {

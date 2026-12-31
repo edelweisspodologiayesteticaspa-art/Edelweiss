@@ -15,7 +15,8 @@ const SHEETS = {
   // Versión anterior de cada atención editada (la historia clínica no pierde nada).
   historias_cambios: ['id', 'pacienteId', 'fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
     'proximoControl', 'profesional', 'registradoPor', 'registradoEl', 'editadoPor', 'editadoEl'],
-  documentos: ['id', 'pacienteId', 'fecha', 'nombre', 'tipo', 'descripcion', 'archivoId', 'url', 'subidoPor', 'momento'],
+  documentos: ['id', 'pacienteId', 'fecha', 'nombre', 'tipo', 'descripcion', 'archivoId', 'url', 'subidoPor', 'momento',
+    'eliminadoEl'], // con fecha = quitado de la ficha; el archivo va a la papelera de Drive
   productos: ['id', 'nombre', 'categoria', 'unidad', 'stock', 'stockMinimo', 'costo', 'precio', 'notas', 'activo', 'creadoEl'],
   movimientos: ['id', 'productoId', 'fecha', 'tipo', 'cantidad', 'stockAnterior', 'stockNuevo', 'motivo', 'usuario'],
   registro: ['fecha', 'usuario', 'accion', 'pacienteId', 'detalle'],
@@ -116,7 +117,7 @@ function getPatient(id) {
   const historias = readAll_('historias').filter(function (h) { return h.pacienteId === id; })
     .map(strip_).sort(function (a, b) { return (b.fecha + b.registradoEl).localeCompare(a.fecha + a.registradoEl); });
   historias.forEach(function (h) { h.editadoEl = editado[h.id] || ''; });
-  const documentos = readAll_('documentos').filter(function (d) { return d.pacienteId === id; })
+  const documentos = readAll_('documentos').filter(function (d) { return d.pacienteId === id && !d.eliminadoEl; })
     .map(strip_).sort(function (a, b) { return b.fecha.localeCompare(a.fecha); });
   return { paciente: p, historias: historias, documentos: documentos };
 }
@@ -227,6 +228,22 @@ function uploadDocument(pacienteId, file) {
     sheet_('documentos').appendRow(toRow_('documentos', rec));
     log_(email, 'subir documento', pacienteId, rec.nombre);
     return rec.id;
+  });
+}
+
+// Quita un archivo de la ficha y lo manda a la papelera de Drive (se puede recuperar por 30 días).
+function deleteDocument(id) {
+  const email = assertAdmin_();
+  return withLock_(function () {
+    ensureSheet_('documentos');
+    const d = readAll_('documentos').filter(function (r) { return r.id === String(id); })[0];
+    if (!d || d.eliminadoEl) throw new Error('Archivo no encontrado o ya eliminado.');
+    let file = null;
+    try { file = DriveApp.getFileById(d.archivoId); } catch (e) { /* ya no está en Drive: solo se quita de la ficha */ }
+    if (file) file.setTrashed(true);
+    sheet_('documentos').getRange(d._row, SHEETS.documentos.indexOf('eliminadoEl') + 1).setValue(now_());
+    log_(email, 'eliminar documento', d.pacienteId, d.nombre);
+    return true;
   });
 }
 
