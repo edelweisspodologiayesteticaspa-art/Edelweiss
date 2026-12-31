@@ -120,6 +120,11 @@
     .appt.block { background:var(--soft); border-left-color:#9b8f86; }
     .free { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:48px; padding:10px 14px; border:1px dashed var(--green); border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
     .free:hover, .free:focus-visible { background:#e3f4ec; }
+    .instruction-options label[hidden] { display:none; }
+    .chosen { display:grid; gap:6px; margin:0; padding:0; list-style:none; }
+    .chosen[hidden] { display:none; }
+    .chosen li { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:9px 12px; border-radius:10px; background:#e3f4ec; font-size:14px; line-height:1.4; }
+    .chosen .link { flex:0 0 auto; font-size:13px; }
     .phone-form { display:flex; gap:6px; }
     .phone-form input { width:150px; min-height:34px; padding:4px 10px; }
     .appt.now { box-shadow:0 0 0 2px var(--green); }
@@ -363,6 +368,7 @@
                 <label><input name="homeInstruction" type="checkbox" value="Cicafort: aplicar mañana y noche, previa limpieza.">Cicafort: aplicar mañana y noche, previa limpieza.</label>
               </div>
             </details>
+            <ul id="home-selected" class="chosen full" aria-label="Indicaciones elegidas" hidden></ul>
             <input type="hidden" name="indicaciones">
             <label>Próximo control<input name="proximoControl" type="date"></label>
             <div class="actions full"><button class="btn" type="button" id="history-cancel" hidden>Cancelar</button><button class="btn primary" type="submit">Guardar atención</button></div>
@@ -710,8 +716,14 @@
     }
 
     function syncHomeInstructions() {
-      const selected = Array.from($("#home-instructions").querySelectorAll('input[name="homeInstruction"]:checked'))
-        .map((input) => input.value);
+      const checks = Array.from($("#home-instructions").querySelectorAll('input[name="homeInstruction"]'));
+      const chosen = checks.filter((input) => input.checked);
+      const selected = chosen.map((input) => input.value);
+      // Lo elegido se ve abajo; en la lista queda solo lo que falta elegir.
+      checks.forEach((input) => (input.closest("label").hidden = input.checked));
+      $("#home-selected").hidden = !chosen.length;
+      $("#home-selected").replaceChildren(...chosen.map((input) => el("li", {}, input.value,
+        el("button", { class: "link", type: "button", "aria-label": "Quitar: " + input.value, onclick: () => { input.checked = false; syncHomeInstructions(); } }, "Quitar"))));
       $("#history-form").elements.indicaciones.value = selected.join("\n");
       $("#home-instruction-count").textContent = selected.length
         ? `${selected.length} seleccionada${selected.length === 1 ? "" : "s"}`
