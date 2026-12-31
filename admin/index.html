@@ -64,6 +64,10 @@
     .care-print p { margin:4px 0; }
     .care-print ul { margin:6px 0; padding-left:22px; }
     .care-print li { margin:0 0 7px; white-space:pre-wrap; }
+    .care-print-review { display:flex; align-items:center; gap:14px; margin-top:22px; }
+    .care-print-review img { width:104px; height:104px; flex:0 0 104px; }
+    .care-print-review h2 { margin-top:0; }
+    .care-print-review a { color:#285E4A; }
     .care-print-disclaimer { margin-top:28px !important; padding-top:12px; border-top:1px solid #ccd2d0; color:#5b6670; font-size:12px; }
     .instruction-picker { border:1px solid var(--border); border-radius:10px; background:#fff; }
     .instruction-picker summary { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; padding:10px 12px; cursor:pointer; color:var(--primary); font-size:13px; font-weight:700; }
@@ -769,6 +773,9 @@
       });
     }
 
+    // Ficha de Google de Edelweiss, para pedir la opinión del paciente.
+    const REVIEW_URL = "https://share.google/Qo8JaXYoQWAoW7abk";
+
     function printHistoryPdf(history) {
       const patient = current.paciente;
       const patientName = `${patient.nombres} ${patient.apellidos}`.trim();
@@ -803,6 +810,13 @@
         history.proximoControl
           ? el("p", {}, el("strong", {}, "Próximo control: "), formatCareDate(history.proximoControl))
           : null,
+        el("section", { class: "care-print-review" },
+          el("img", { src: "../img/qr-opinion.svg", alt: "Código QR para opinar en Google" }),
+          el("div", {},
+            el("h2", {}, "¿Cómo fue su atención?"),
+            el("p", {}, "Escanee el código o abra el enlace y déjenos su opinión en Google:"),
+            el("a", { href: REVIEW_URL }, REVIEW_URL))
+        ),
         el("p", { class: "care-print-disclaimer" },
           "Material informativo para recordar los cuidados conversados con el profesional. No es una receta médica ni reemplaza la orientación recibida en consulta."
         )
@@ -818,7 +832,9 @@
         printSheet.remove();
       };
       window.addEventListener("afterprint", cleanup, { once: true });
-      window.requestAnimationFrame(() => window.print());
+      // Espera el logo y el QR (máx. 2 s) para que no salgan en blanco.
+      const images = [...printSheet.querySelectorAll("img")].map((img) => img.decode().catch(() => {}));
+      Promise.race([Promise.all(images), new Promise((r) => setTimeout(r, 2000))]).then(() => window.print());
     }
 
     // Los celulares sin código de país son de Perú (+51). Igual que formatPhone_ en Panel.gs.
@@ -852,6 +868,7 @@
         messageParts.push("Te compartimos el resumen informativo de tu atención.");
       }
       messageParts.push("Este mensaje es informativo y no es una receta médica.");
+      messageParts.push(`¿Cómo fue tu atención? Déjanos tu opinión en Google:\n${REVIEW_URL}`);
       messageParts.push("Atte. Edelweiss SPA");
       const message = messageParts.join("\n\n");
       const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
