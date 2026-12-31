@@ -281,7 +281,7 @@
         <label>Paciente *<input name="nombre" list="cobro-patients" required placeholder="Elija de la lista o escriba el nombre"></label>
         <datalist id="cobro-patients"></datalist>
         <label>Fecha de la atención *<input name="fecha" type="date" required></label>
-        <label>Servicio<input name="concepto" placeholder="Ej: uña encarnada"></label>
+        <label>Servicio<select name="concepto"><option value="">Seleccione…</option><option>Uña encarnada</option><option>Hongos en las uñas</option><option>Pie diabético</option><option>Atención podológica completa</option><option>Limpieza facial personalizada</option><option>Eliminación de acrocordones</option></select></label>
         <label>Total (S/) *<input name="total" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
         <p class="muted full">Pago recibido ahora. Si aún no paga, deje el monto vacío y quedará por cobrar.</p>
         <label>Monto pagado (S/)<input name="monto" type="number" min="0" step="0.01" inputmode="decimal"></label>
@@ -1371,7 +1371,11 @@
       f.elements.medio.replaceChildren(...medioOptions());
       const linked = a && options.find((o) => o.id === a.pacienteId);
       f.elements.nombre.value = linked ? linked.label : a ? a.name || a.title : "";
-      f.elements.concepto.value = a ? a.service || "" : "";
+      const servicio = (a && a.service) || "", sel = f.elements.concepto;
+      sel.querySelectorAll("[data-extra]").forEach((x) => x.remove());
+      // Citas de Google pueden traer un servicio fuera de la lista: se conserva como opción.
+      if (servicio && ![...sel.options].some((x) => x.value === servicio)) sel.append(el("option", { "data-extra": "" }, servicio));
+      sel.value = servicio;
       f.elements.fecha.value = a ? a.date : $("#co-date").value || isoDate(limaNow());
       f.elements.fechaPago.value = f.elements.fechaPago.max = isoDate(limaNow());
       show("view-cobro");
