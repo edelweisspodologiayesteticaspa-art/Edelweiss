@@ -425,8 +425,8 @@
             </select>
           </label>
           <label>Archivo (PDF o imagen, máx. 10 MB) *<input name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic" required></label>
-          <label class="full">Caso o descripción<input name="descripcion" placeholder="Ej: uña encarnada, pie derecho"></label>
-          <p class="muted full">Para comparar, sube una foto del antes y otra del después usando la misma descripción del caso.</p>
+          <label class="full">Servicio o caso<select name="caso"></select><input name="descripcion" maxlength="200" placeholder="Ej: verruga en brazo izquierdo" aria-label="Escriba el caso" hidden></label>
+          <p class="muted full">Para comparar, sube una foto del antes y otra del después y elige el mismo caso en las dos. Lo que escribas en «Otro» queda en la lista de este paciente.</p>
           <div class="actions full"><button class="btn primary" type="submit">Subir archivo</button></div>
         </form>
         <div id="doc-list" class="list"></div>
@@ -1082,7 +1082,7 @@
 
       resetHistoryForm();
       $("#new-history").open = historias.length === 0;
-      $("#doc-form").reset();
+      resetDocForm();
     }
 
     // Botón del resumen por WhatsApp. WhatsApp no avisa si el mensaje salió, por eso se pregunta al volver.
@@ -1169,6 +1169,30 @@
       });
     });
 
+    // Primero los casos que ya tienen archivos (para subir el «después»), luego los servicios.
+    function resetDocForm() {
+      const f = $("#doc-form"), key = (t) => t.trim().toLowerCase();
+      const used = [];
+      current.documentos.forEach((d) => { const t = (d.descripcion || "").trim(); if (t && !used.some((u) => key(u) === key(t))) used.push(t); });
+      const option = (t) => el("option", { value: t }, t);
+      f.reset();
+      f.elements.caso.replaceChildren(...[
+        el("option", { value: "" }, "Seleccione…"),
+        used.length && el("optgroup", { label: "Casos de este paciente" }, used.map(option)),
+        el("optgroup", { label: "Servicios" }, SERVICIOS.filter((t) => !used.some((u) => key(u) === key(t))).map(option)),
+        el("option", { value: "otro" }, "Otro (escribir)")].filter(Boolean));
+      f.elements.caso.value = "";
+      toggleDocOther();
+    }
+
+    function toggleDocOther() {
+      const f = $("#doc-form").elements, other = f.caso.value === "otro";
+      f.descripcion.hidden = !other;
+      f.descripcion.required = other;
+      if (other) f.descripcion.focus(); else f.descripcion.value = "";
+    }
+    $("#doc-form").elements.caso.addEventListener("change", toggleDocOther);
+
     $("#doc-form").addEventListener("submit", (ev) => {
       ev.preventDefault();
       const form = ev.target;
@@ -1179,9 +1203,10 @@
       if (momento !== "documento" && !file.type.startsWith("image/")) {
         toast("Las fotos del antes y después deben ser imágenes.", true); return;
       }
-      const descripcion = form.elements.descripcion.value.trim();
+      const caso = form.elements.caso.value;
+      const descripcion = caso === "otro" ? form.elements.descripcion.value.trim() : caso;
       if (momento !== "documento" && !descripcion) {
-        toast("Indica el caso o tratamiento para identificar las fotos.", true); return;
+        toast("Elige el servicio o caso para identificar las fotos.", true); return;
       }
       busy(form.querySelector("[type=submit]"), async () => {
         const base64 = await new Promise((resolve, reject) => {
@@ -1195,7 +1220,6 @@
           name: file.name, mimeType: file.type, base64, descripcion: descripcion, momento: momento
         });
         toast("Archivo subido");
-        form.reset();
         await openPatient(current.paciente.id);
       });
     });
