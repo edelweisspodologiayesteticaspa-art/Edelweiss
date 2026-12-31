@@ -124,6 +124,13 @@
     .appt .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
     .appt .acts .btn { min-height:34px; padding:0 12px; font-size:13px; }
     .state { display:inline-block; margin-top:6px; padding:2px 9px; border-radius:999px; font-size:12px; font-weight:700; background:var(--soft); color:var(--primary); }
+    .money { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:8px; font-size:14px; color:#6F6158; }
+    .money b { color:var(--ink); }
+    .money .due b { color:var(--danger); }
+    .pays { display:grid; gap:4px; margin:8px 0 0; padding:0; list-style:none; font-size:13px; color:#6F6158; }
+    .pays li { display:flex; flex-wrap:wrap; gap:10px; }
+    .pay-form { display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:10px; align-items:end; margin-top:12px; }
+    .charges { display:grid; gap:10px; }
     a.btn { display:inline-flex; align-items:center; text-decoration:none; }
     .btn.wa { border-color:#25D366; color:#11663a; }
     .gate[hidden] { display:none; }
@@ -139,8 +146,15 @@
     #toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); max-width:90%; padding:12px 18px; border-radius:10px; background:var(--ink); color:#fff; font-weight:600; opacity:0; pointer-events:none; transition:opacity .2s; z-index:10; }
     #toast.show { opacity:1; }
     #toast.error { background:var(--danger); }
+    @media (max-width:900px) {
+      .top .wrap { flex-wrap:wrap; padding-top:6px; padding-bottom:8px; }
+      .topnav { order:3; width:100%; margin-left:0; overflow-x:auto; }
+      .topnav button { flex:0 0 auto; padding:0 11px; }
+      .user-chip { margin-left:auto; }
+    }
     @media (max-width:640px) {
       .grid, .filters, .quick-add { grid-template-columns:1fr; }
+      .pay-form { grid-template-columns:1fr 1fr; }
       .tiles { grid-template-columns:1fr 1fr; }
       .top strong { display:none; }
       dl, .entry dl { grid-template-columns:1fr; gap:2px; }
@@ -176,6 +190,7 @@
       <nav class="topnav" aria-label="Secciones">
         <button type="button" data-go="inicio" aria-current="page">Inicio</button>
         <button type="button" data-go="agenda">Agenda</button>
+        <button type="button" data-go="cobros">Cobros</button>
         <button type="button" data-go="pacientes">Pacientes</button>
         <button type="button" data-go="inventario">Inventario</button>
       </nav>
@@ -215,6 +230,46 @@
       </div>
       <p class="muted" id="ag-label" style="margin:-8px 0 10px"></p>
       <div class="card" style="padding:6px 18px"><div id="ag-list"><p class="empty">Cargando…</p></div></div>
+    </section>
+
+    <!-- Cobros del día -->
+    <section id="view-cobros" hidden>
+      <div class="bar">
+        <h1>Cobros</h1>
+        <div class="day-nav">
+          <button class="btn" type="button" id="co-prev" aria-label="Día anterior">←</button>
+          <input type="date" id="co-date" aria-label="Fecha">
+          <button class="btn" type="button" id="co-next" aria-label="Día siguiente">→</button>
+          <button class="btn" type="button" id="co-today">Hoy</button>
+          <button class="btn primary" type="button" id="btn-new-cobro">+ Nuevo cobro</button>
+        </div>
+      </div>
+      <div class="tiles">
+        <div class="tile"><b id="co-dia">—</b><span>Cobrado en el día</span></div>
+        <div class="tile"><b id="co-mes">—</b><span id="co-mes-label">Cobrado en el mes</span></div>
+        <div class="tile"><b id="co-deuda">—</b><span>Por cobrar (total)</span></div>
+      </div>
+      <p class="muted" id="co-medios" style="margin:0 0 14px"></p>
+      <div class="card"><h2>Movimientos del día</h2><div id="co-list" class="charges"><p class="empty">Cargando…</p></div></div>
+      <div class="card"><h2>Por cobrar</h2><div id="co-pend" class="charges"></div></div>
+    </section>
+
+    <!-- Nuevo cobro -->
+    <section id="view-cobro" hidden>
+      <button class="link" type="button" id="cobro-back">← Volver</button>
+      <div class="bar"><h1>Nuevo cobro</h1></div>
+      <form id="cobro-form" class="card grid" autocomplete="off">
+        <label>Paciente *<input name="nombre" list="cobro-patients" required placeholder="Elija de la lista o escriba el nombre"></label>
+        <datalist id="cobro-patients"></datalist>
+        <label>Fecha de la atención *<input name="fecha" type="date" required></label>
+        <label>Servicio<input name="concepto" placeholder="Ej: uña encarnada"></label>
+        <label>Total (S/) *<input name="total" type="number" min="0.01" step="0.01" inputmode="decimal" required></label>
+        <p class="muted full">Pago recibido ahora. Si aún no paga, deje el monto vacío y quedará por cobrar.</p>
+        <label>Monto pagado (S/)<input name="monto" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label>Medio de pago<select name="medio"></select></label>
+        <label>Fecha del pago<input name="fechaPago" type="date"></label>
+        <div class="actions full"><button class="btn" type="button" id="cobro-full">Pagó todo</button><button class="btn primary" type="submit">Guardar cobro</button></div>
+      </form>
     </section>
 
     <!-- Lista de pacientes -->
@@ -388,8 +443,8 @@
 
   <script>
     const $ = (s) => document.querySelector(s);
-    const views = ["view-home", "view-agenda", "view-list", "view-form", "view-patient", "view-inventory", "view-product"];
-    const section = { "view-home": "inicio", "view-agenda": "agenda", "view-list": "pacientes", "view-form": "pacientes", "view-patient": "pacientes",
+    const views = ["view-home", "view-agenda", "view-cobros", "view-cobro", "view-list", "view-form", "view-patient", "view-inventory", "view-product"];
+    const section = { "view-home": "inicio", "view-agenda": "agenda", "view-cobros": "cobros", "view-cobro": "cobros", "view-list": "pacientes", "view-form": "pacientes", "view-patient": "pacientes",
       "view-inventory": "inventario", "view-product": "inventario" };
     let patients = [];
     let current = null; // { paciente, historias, documentos }
@@ -487,7 +542,8 @@
           ["Desinfectante de calzado 120 ml", 0]
         ].map(([nombre, stock], i) => ({ id: "i" + (i + 1), nombre, categoria: "Productos de venta", unidad: "unidades",
           stock, stockMinimo: 1, costo: 0, precio: 0, notas: "", activo: "Sí" })),
-        movimientos: []
+        movimientos: [],
+        cobros: []
       };
       const find = (list, id, what) => { const r = db[list].find((x) => x.id === id); if (!r) throw new Error(what + " no encontrado."); return r; };
       const move = (id, tipo, cant, motivo) => {
@@ -498,7 +554,39 @@
         db.movimientos.push({ id: uid(), productoId: id, fecha: now(), tipo, cantidad: cant, stockAnterior: prev, stockNuevo: p.stock, motivo });
         return p.stock;
       };
+      const round = (n) => Math.round(n * 100) / 100;
+      const cobroView = (c) => {
+        const pagado = round(c.pagos.reduce((s, p) => s + p.monto, 0));
+        return { ...c, pagado, saldo: round(c.total - pagado) };
+      };
+      const pay = (c, d) => {
+        const monto = round(Number(d.monto)), saldo = cobroView(c).saldo;
+        if (!(monto > 0)) throw new Error("Ingrese un monto válido.");
+        if (monto > saldo) throw new Error(`El pago supera el saldo: quedan S/ ${saldo.toFixed(2)}.`);
+        if (!d.medio) throw new Error("Elija el medio de pago.");
+        c.pagos.push({ id: uid(), fecha: d.fecha || today(), monto, medio: d.medio });
+      };
       return {
+        getCobros: (date) => {
+          const all = db.cobros.map(cobroView), pagos = all.flatMap((c) => c.pagos);
+          const sum = (list) => round(list.reduce((s, p) => s + p.monto, 0));
+          const dia = pagos.filter((p) => p.fecha === date);
+          return { date, delDia: all.filter((c) => c.fecha === date || c.pagos.some((p) => p.fecha === date)), pendientes: all.filter((c) => c.saldo > 0),
+            resumen: { dia: sum(dia), mes: sum(pagos.filter((p) => p.fecha.slice(0, 7) === date.slice(0, 7))), porCobrar: round(all.reduce((s, c) => s + c.saldo, 0)),
+              medios: Object.fromEntries(["yape", "plin", "efectivo", "tarjeta"].map((m) => [m, sum(dia.filter((p) => p.medio === m))])) } };
+        },
+        saveCobro: (d) => {
+          if (d.citaId && db.cobros.some((c) => c.citaId === d.citaId)) throw new Error("Esta cita ya tiene un cobro registrado.");
+          const c = { id: uid(), citaId: d.citaId, pacienteId: d.pacienteId, nombre: d.nombre, fecha: d.fecha, concepto: d.concepto, total: round(Number(d.total)), pagos: [] };
+          if (Number(d.monto)) pay(c, { monto: d.monto, medio: d.medio, fecha: d.fechaPago });
+          db.cobros.push(c); return c.id;
+        },
+        addPago: (id, d) => { pay(find("cobros", id, "Cobro"), d); return true; },
+        anularPago: (id) => { db.cobros.forEach((c) => (c.pagos = c.pagos.filter((p) => p.id !== id))); return true; },
+        anularCobro: (id) => {
+          if (find("cobros", id, "Cobro").pagos.length) throw new Error("Anule primero los pagos de este cobro.");
+          db.cobros = db.cobros.filter((c) => c.id !== id); return true;
+        },
         listPatients: () => db.pacientes,
         getPatient: (id) => ({
           paciente: find("pacientes", id, "Paciente"),
@@ -538,7 +626,8 @@
           db.citas = db.citas || {};
           return { date, items: base.map(([start, end, title, isAppointment, name, service, phone, pacienteId], i) => {
             const id = date + "-" + i;
-            return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada" };
+            return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada",
+              cobro: db.cobros.filter((c) => c.citaId === id).map(cobroView)[0] || null };
           }) };
         },
         setAppointmentStatus: (id, date, estado) => { db.citas = db.citas || {}; db.citas[id] = estado; return true; },
@@ -1015,6 +1104,9 @@
         !opts.compact && a.estado !== "atendida" ? el("button", { class: "btn primary", type: "button", onclick: () => setState(a, "atendida", after) }, "Atendida") : null,
         !opts.compact && a.estado !== "no_asistio" && a.estado !== "atendida" ? el("button", { class: "btn", type: "button", onclick: () => setState(a, "no_asistio", after) }, "No asistió") : null,
         !opts.compact && a.estado !== "programada" ? el("button", { class: "link", type: "button", onclick: () => setState(a, "programada", after) }, "Deshacer") : null,
+        !opts.compact && !a.cobro && a.estado === "atendida" ? el("button", { class: "btn primary", type: "button", onclick: () => openCobro(a) }, "Cobrar") : null,
+        !opts.compact && a.cobro ? el("button", { class: "link", type: "button", onclick: () => openCobros(a.date) },
+          a.cobro.saldo > 0 ? `Debe ${soles(a.cobro.saldo)}` : `Pagado ${soles(a.cobro.total)}`) : null,
         a.pacienteId ? el("button", { class: "link", type: "button", onclick: () => openPatient(a.pacienteId) }, "Ver ficha")
           : el("button", { class: "link", type: "button", onclick: () => createFromAppt(a) }, "Crear ficha"));
       const card = el("div", { class: "appt", style: `--c:${st.color}` },
@@ -1087,11 +1179,121 @@
     $("#ag-today").addEventListener("click", () => openAgenda());
     $("#home-to-agenda").addEventListener("click", () => openAgenda(addDays(isoDate(limaNow()), 1)));
 
+    /* ---------- Cobros ---------- */
+    const MEDIOS = { yape: "Yape", plin: "Plin", efectivo: "Efectivo", tarjeta: "Tarjeta" };
+    const soles = (n) => "S/ " + Number(n || 0).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const medioOptions = () => [el("option", { value: "" }, "Elija…"), ...Object.entries(MEDIOS).map(([v, l]) => el("option", { value: v }, l))];
+    let cobroCtx = null; // cita de la agenda que se está cobrando, si viene de ahí
+    let cobrosReq = 0;
+
+    function openCobros(date) {
+      $("#co-date").value = date || isoDate(limaNow());
+      show("view-cobros");
+      return loadCobros();
+    }
+
+    async function loadCobros() {
+      const date = $("#co-date").value || isoDate(limaNow());
+      const req = ++cobrosReq;
+      try {
+        const res = await api("getCobros", date);
+        if (req !== cobrosReq) return; // ya se pidió otro día
+        const r = res.resumen;
+        $("#co-dia").textContent = soles(r.dia);
+        $("#co-mes").textContent = soles(r.mes);
+        $("#co-mes-label").textContent = "Cobrado en " + new Date(date + "T12:00:00").toLocaleDateString("es-PE", { month: "long" });
+        $("#co-deuda").textContent = soles(r.porCobrar);
+        $("#co-medios").textContent = Object.entries(MEDIOS).filter(([k]) => r.medios[k] > 0).map(([k, l]) => `${l}: ${soles(r.medios[k])}`).join(" · ");
+        const fill = (sel, items, empty) => $(sel).replaceChildren(...(items.length ? items.map((c) => cobroCard(c)) : [el("p", { class: "empty" }, empty)]));
+        fill("#co-list", res.delDia.map((c) => ({ ...c, soloVer: true })), "Sin cobros este día.");
+        fill("#co-pend", res.pendientes, "Nadie tiene saldo pendiente.");
+      } catch (e) { if (req === cobrosReq) toast(e.message || String(e), true); }
+    }
+
+    function cobroCard(c) {
+      const annul = (fn, id, question) => (ev) => {
+        if (!confirm(question)) return;
+        busy(ev.currentTarget, async () => { await api(fn, id); toast("Anulado"); await loadCobros(); });
+      };
+      const form = c.saldo > 0 && !c.soloVer ? // el pago se registra en «Por cobrar»
+        el("form", { class: "pay-form" },
+        el("label", {}, "Monto (S/)", el("input", { name: "monto", type: "number", min: "0.01", max: String(c.saldo), step: "0.01", value: String(c.saldo), required: "" })),
+        el("label", {}, "Medio", el("select", { name: "medio", required: "" }, medioOptions())),
+        el("label", {}, "Fecha", el("input", { name: "fecha", type: "date", value: isoDate(limaNow()), max: isoDate(limaNow()), required: "" })),
+        el("button", { class: "btn primary", type: "submit" }, "Registrar pago")) : null;
+      if (form) form.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        busy(form.querySelector("[type=submit]"), async () => {
+          await api("addPago", c.id, formData(form));
+          toast("Pago registrado");
+          await loadCobros();
+        });
+      });
+      return el("div", { class: "appt", style: `--c:${c.saldo > 0 ? "#B3261E" : "#2E9E6B"}` },
+        el("h3", {}, c.nombre),
+        el("p", {}, [c.concepto, longDate(c.fecha)].filter(Boolean).join(" · ")),
+        el("div", { class: "money" },
+          el("span", {}, "Total ", el("b", {}, soles(c.total))),
+          el("span", {}, "Pagado ", el("b", {}, soles(c.pagado))),
+          el("span", { class: c.saldo > 0 ? "due" : "" }, "Saldo ", el("b", {}, soles(c.saldo)))),
+        c.pagos.length ? el("ul", { class: "pays" }, c.pagos.map((p) => el("li", {},
+          `${longDate(p.fecha)} · ${MEDIOS[p.medio] || p.medio} · ${soles(p.monto)}`,
+          el("button", { class: "link", type: "button", onclick: annul("anularPago", p.id, `¿Anular el pago de ${soles(p.monto)} de ${c.nombre}?`) }, "Anular pago")))) : null,
+        form,
+        c.pagos.length ? null : el("div", { class: "acts" },
+          el("button", { class: "link", type: "button", onclick: annul("anularCobro", c.id, `¿Anular el cobro de ${c.nombre} por ${soles(c.total)}?`) }, "Anular cobro")));
+    }
+
+    // Nombre que se ve en la lista; añade el DNI solo si hay dos pacientes que se llaman igual.
+    function patientOptions() {
+      const name = (p) => `${p.nombres} ${p.apellidos}`.trim();
+      return patients.map((p) => ({ id: p.id, name: name(p),
+        label: patients.filter((x) => name(x) === name(p)).length > 1 ? `${name(p)} (${p.dni ? "DNI " + p.dni : p.telefono || p.id.slice(0, 6)})` : name(p) }));
+    }
+
+    function openCobro(a) {
+      cobroCtx = a || null;
+      const f = $("#cobro-form");
+      f.reset();
+      const options = patientOptions();
+      $("#cobro-patients").replaceChildren(...options.map((o) => el("option", { value: o.label })));
+      f.elements.medio.replaceChildren(...medioOptions());
+      const linked = a && options.find((o) => o.id === a.pacienteId);
+      f.elements.nombre.value = linked ? linked.label : a ? a.name || a.title : "";
+      f.elements.concepto.value = a ? a.service || "" : "";
+      f.elements.fecha.value = a ? a.date : $("#co-date").value || isoDate(limaNow());
+      f.elements.fechaPago.value = f.elements.fechaPago.max = isoDate(limaNow());
+      show("view-cobro");
+      f.elements[a ? "total" : "nombre"].focus();
+    }
+
+    $("#cobro-full").addEventListener("click", () => { const f = $("#cobro-form").elements; f.monto.value = f.total.value; f.medio.focus(); });
+    $("#cobro-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const d = formData(ev.target);
+      if (Number(d.monto) > Number(d.total)) { toast("El pago no puede ser mayor que el total.", true); return; }
+      if (Number(d.monto) > 0 && !d.medio) { toast("Elija el medio de pago.", true); return; }
+      const match = patientOptions().find((o) => o.label === d.nombre.trim());
+      const ctx = cobroCtx;
+      busy(ev.target.querySelector("[type=submit]"), async () => {
+        await api("saveCobro", { ...d, nombre: match ? match.name : d.nombre.trim(), pacienteId: match ? match.id : "", citaId: ctx ? ctx.id : "" });
+        toast("Cobro guardado");
+        await openCobros(Number(d.monto) > 0 ? d.fechaPago : d.fecha);
+      });
+    });
+    $("#cobro-back").addEventListener("click", () => (cobroCtx ? openAgenda(cobroCtx.date) : openCobros($("#co-date").value)));
+    $("#btn-new-cobro").addEventListener("click", () => openCobro(null));
+    $("#co-date").addEventListener("change", loadCobros);
+    $("#co-prev").addEventListener("click", () => openCobros(addDays($("#co-date").value || isoDate(limaNow()), -1)));
+    $("#co-next").addEventListener("click", () => openCobros(addDays($("#co-date").value || isoDate(limaNow()), 1)));
+    $("#co-today").addEventListener("click", () => openCobros());
+
     /* ---------- Navegación ---------- */
     document.querySelectorAll(".topnav button").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.go === "inventario") { show("view-inventory"); loadProducts(); }
       else if (b.dataset.go === "inicio") { show("view-home"); loadHome(); }
       else if (b.dataset.go === "agenda") openAgenda();
+      else if (b.dataset.go === "cobros") openCobros();
       else { show("view-list"); loadList(); }
     }));
     $("#btn-new").addEventListener("click", () => openForm(null));

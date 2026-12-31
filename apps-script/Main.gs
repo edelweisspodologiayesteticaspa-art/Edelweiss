@@ -23,7 +23,12 @@ const ADMIN_API = {
   listMovements: listMovements,
   getAgenda: getAgenda,
   setAppointmentStatus: setAppointmentStatus,
-  createPatientFromAppointment: createPatientFromAppointment
+  createPatientFromAppointment: createPatientFromAppointment,
+  getCobros: getCobros,
+  saveCobro: saveCobro,
+  addPago: addPago,
+  anularPago: anularPago,
+  anularCobro: anularCobro
 };
 
 let CURRENT_EMAIL_ = '';

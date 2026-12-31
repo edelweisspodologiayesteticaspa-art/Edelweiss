@@ -14,7 +14,9 @@ const SHEETS = {
   productos: ['id', 'nombre', 'categoria', 'unidad', 'stock', 'stockMinimo', 'costo', 'precio', 'notas', 'activo', 'creadoEl'],
   movimientos: ['id', 'productoId', 'fecha', 'tipo', 'cantidad', 'stockAnterior', 'stockNuevo', 'motivo', 'usuario'],
   registro: ['fecha', 'usuario', 'accion', 'pacienteId', 'detalle'],
-  citas: ['eventId', 'fecha', 'estado', 'pacienteId', 'actualizadoPor', 'actualizadoEl']
+  citas: ['eventId', 'fecha', 'estado', 'pacienteId', 'actualizadoPor', 'actualizadoEl'],
+  cobros: ['id', 'citaId', 'pacienteId', 'nombre', 'fecha', 'concepto', 'total', 'estado', 'registradoPor', 'registradoEl'],
+  pagos: ['id', 'cobroId', 'fecha', 'monto', 'medio', 'estado', 'registradoPor', 'registradoEl']
 };
 
 const PRODUCT_FIELDS = ['nombre', 'categoria', 'unidad', 'stockMinimo', 'costo', 'precio', 'notas', 'activo'];
@@ -337,6 +339,8 @@ function getAgenda(dateStr) {
   citasSheet_();
   readAll_('citas').forEach(function (c) { states[c.eventId] = c; });
   const patients = readAll_('pacientes');
+  const cobros = {};
+  loadCobros_().forEach(function (c) { if (c.citaId) cobros[c.citaId] = { total: c.total, saldo: c.saldo }; });
 
   const items = CalendarApp.getDefaultCalendar().getEvents(start, end).filter(function (ev) {
     return !ev.isAllDayEvent();
@@ -360,7 +364,8 @@ function getAgenda(dateStr) {
       service: info.service,
       phone: info.phone,
       estado: saved.estado || 'programada',
-      pacienteId: pacienteId
+      pacienteId: pacienteId,
+      cobro: cobros[id] || null
     };
   });
   items.sort(function (a, b) { return a.start.localeCompare(b.start); });
@@ -437,15 +442,24 @@ function createPatientFromAppointment(id, date, name, phone) {
   return pacienteId;
 }
 
-// Crea la hoja "citas" si el panel ya estaba instalado antes de esta versión.
-function citasSheet_() {
+function citasSheet_() { return ensureSheet_('citas'); }
+
+// Crea la hoja si el panel ya estaba instalado antes de que existiera.
+function ensureSheet_(name) {
   const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName('citas');
+  let sh = ss.getSheetByName(name);
   if (!sh) {
-    sh = ss.insertSheet('citas');
-    sh.getRange(1, 1, 1, SHEETS.citas.length).setValues([SHEETS.citas]).setFontWeight('bold');
+    const headers = SHEETS[name];
+    try {
+      sh = ss.insertSheet(name);
+    } catch (e) { // otra llamada simultánea la acaba de crear
+      sh = ss.getSheetByName(name);
+      if (!sh) throw e;
+      return sh;
+    }
+    sh.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight('bold');
     sh.setFrozenRows(1);
-    sh.getRange(2, 1, sh.getMaxRows() - 1, SHEETS.citas.length).setNumberFormat('@');
+    sh.getRange(2, 1, sh.getMaxRows() - 1, headers.length).setNumberFormat('@');
   }
   return sh;
 }
