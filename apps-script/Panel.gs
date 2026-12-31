@@ -30,6 +30,10 @@ const PATIENT_FIELDS = ['nombres', 'apellidos', 'dni', 'fechaNacimiento', 'sexo'
 const HISTORY_FIELDS = ['fecha', 'motivo', 'evaluacion', 'diagnostico', 'tratamiento', 'indicaciones',
   'proximoControl', 'profesional'];
 
+// Servicios que se eligen solo en el panel; los de la web pública están en SERVICES (Reservas.gs).
+const PANEL_SERVICES = ['Verrugas virales', 'Queratoma seborreico',
+  'Plasma rico en plaquetas facial', 'Plasma rico en plaquetas capilar', 'Peeling químico facial'];
+
 const ROOT_FOLDER_NAME = 'Edelweiss - Historias clínicas';
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
@@ -417,7 +421,7 @@ function createAppointment(data) {
   const minutes = Number(d.duracion) || DURATION_MIN;
   if (!name) throw new Error('Indique el nombre del paciente.');
   if (phone && phone.replace(/\D/g, '').length < 9) throw new Error('El celular debe tener 9 dígitos.');
-  if (d.servicio && SERVICES.indexOf(d.servicio) === -1) throw new Error('Elija un servicio de la lista.');
+  if (d.servicio && SERVICES.concat(PANEL_SERVICES).indexOf(d.servicio) === -1) throw new Error('Elija un servicio de la lista.');
   if (!isDate_(d.fecha) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(d.hora)) throw new Error('Elija día y hora.');
   if (d.fecha < limaToday_()) throw new Error('No se puede agendar en un día pasado.');
   if (minutes < 15 || minutes > 240) throw new Error('Duración no válida.');
