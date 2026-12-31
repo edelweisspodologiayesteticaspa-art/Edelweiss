@@ -353,6 +353,7 @@ function getAgenda(dateStr) {
       const match = findPatientByContact_(patients, info.name, info.phone);
       if (match) pacienteId = match.id;
     }
+    const ficha = pacienteId && patients.filter(function (p) { return p.id === pacienteId; })[0];
     return {
       id: id,
       date: date,
@@ -362,7 +363,7 @@ function getAgenda(dateStr) {
       isAppointment: info.isAppointment,
       name: info.name,
       service: info.service,
-      phone: info.phone,
+      phone: info.phone || (ficha && ficha.telefono) || '', // si no está en Calendar, el de la ficha
       estado: saved.estado || 'programada',
       pacienteId: pacienteId,
       cobro: cobros[id] || null
@@ -490,6 +491,22 @@ function createPatientFromAppointment(id, date, name, phone) {
 }
 
 function citasSheet_() { return ensureSheet_('citas'); }
+
+// Guarda el celular en la ficha del paciente de la cita (crea la ficha si aún no tiene).
+function setAppointmentPhone(id, date, name, pacienteId, phone) {
+  const email = assertAdmin_();
+  const tel = clip_(phone, 20);
+  const digits = tel.replace(/\D/g, '').length;
+  if (digits !== 9 && (digits < 11 || digits > 15)) throw new Error('Escriba un celular de 9 dígitos.');
+  // Sin pasar el celular: así no se vincula a un familiar que use el mismo número.
+  const pid = pacienteId ? String(pacienteId) : createPatientFromAppointment(id, date, name, '');
+  return withLock_(function () {
+    const p = findPatient_(pid);
+    sheet_('pacientes').getRange(p._row, SHEETS.pacientes.indexOf('telefono') + 1).setValue(/^\+/.test(tel) ? "'" + tel : tel);
+    log_(email, 'guardar celular', pid, '');
+    return pid;
+  });
+}
 
 // Crea la hoja si el panel ya estaba instalado antes de que existiera.
 function ensureSheet_(name) {

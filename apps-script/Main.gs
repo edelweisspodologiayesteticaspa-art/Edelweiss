@@ -25,6 +25,7 @@ const ADMIN_API = {
   setAppointmentStatus: setAppointmentStatus,
   createPatientFromAppointment: createPatientFromAppointment,
   createAppointment: createAppointment,
+  setAppointmentPhone: setAppointmentPhone,
   getCobros: getCobros,
   saveCobro: saveCobro,
   addPago: addPago,

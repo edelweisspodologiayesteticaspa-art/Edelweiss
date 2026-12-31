@@ -120,6 +120,8 @@
     .appt.block { background:var(--soft); border-left-color:#9b8f86; }
     .free { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:48px; padding:10px 14px; border:1px dashed var(--green); border-radius:12px; background:transparent; color:var(--primary); font:inherit; font-weight:700; text-align:left; cursor:pointer; }
     .free:hover, .free:focus-visible { background:#e3f4ec; }
+    .phone-form { display:flex; gap:6px; }
+    .phone-form input { width:150px; min-height:34px; padding:4px 10px; }
     .appt.now { box-shadow:0 0 0 2px var(--green); }
     .appt h3 { margin:0; font-size:16px; }
     .appt p { margin:2px 0 0; color:#6F6158; font-size:13px; }
@@ -646,8 +648,9 @@
           db.citas = db.citas || {};
           (db.nuevas || []).filter((n) => n.date === date).forEach((n) => base.push(n.row));
           const libres = ["10:00", "11:10", "14:40", "15:50", "17:00", "18:10"].filter((t) => !base.some((b) => t < b[1] && plus(t, 60) > b[0]));
-          return { date, libres, items: base.map(([start, end, title, isAppointment, name, service, phone, pacienteId], i) => {
-            const id = date + "-" + i;
+          return { date, libres, items: base.map(([start, end, title, isAppointment, name, service, tel, pid], i) => {
+            const id = date + "-" + i, pacienteId = (db.vinc || {})[id] || pid;
+            const phone = tel || (db.pacientes.find((p) => p.id === pacienteId) || {}).telefono || "";
             return { id, date, start, end, title, isAppointment, name, service, phone, pacienteId, estado: db.citas[id] || "programada",
               cobro: db.cobros.filter((c) => c.citaId === id).map(cobroView)[0] || null };
           }).sort((a, b) => a.start.localeCompare(b.start)) };
@@ -659,7 +662,11 @@
           return true;
         },
         setAppointmentStatus: (id, date, estado) => { db.citas = db.citas || {}; db.citas[id] = estado; return true; },
-        createPatientFromAppointment: (id, date, name, phone) => { const p = name.split(" "); const pid = uid(); db.pacientes.push({ id: pid, fechaRegistro: now(), nombres: p[0], apellidos: p.slice(1).join(" "), telefono: phone }); return pid; }
+        createPatientFromAppointment: (id, date, name, phone) => { const p = name.split(" "); const pid = uid(); db.pacientes.push({ id: pid, fechaRegistro: now(), nombres: p[0], apellidos: p.slice(1).join(" "), telefono: phone }); (db.vinc = db.vinc || {})[id] = pid; return pid; },
+        setAppointmentPhone: (id, date, name, pid, phone) => {
+          if (phone.replace(/\D/g, "").length < 9) throw new Error("Escriba un celular de 9 dígitos.");
+          const p = pid || mock.createPatientFromAppointment(id, date, name, ""); find("pacientes", p, "Paciente").telefono = phone; return p;
+        }
       };
     })();
 
@@ -1137,11 +1144,38 @@
     const hour12 = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "a. m." : "p. m."}`; };
     const firstName = (n) => (n || "").split(" ")[0] || "";
 
+    function canConfirm(a) {
+      const now = limaNow(), hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      return ["programada", "confirmada"].includes(a.estado) && `${a.date} ${a.end}` > `${isoDate(now)} ${hhmm}`;
+    }
+
+    // Botón para anotar el celular que falta; se guarda en la ficha del paciente.
+    function phoneAdder(a, after) {
+      const open = el("button", { class: "btn wa", type: "button", onclick: () => {
+        const input = el("input", { type: "tel", placeholder: "Celular", "aria-label": `Celular de ${a.name || a.title}`, maxlength: "20", required: "" });
+        const form = el("form", { class: "phone-form" }, input, el("button", { class: "btn primary", type: "submit" }, "Guardar"));
+        form.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          busy(form.querySelector("button"), async () => {
+            await api("setAppointmentPhone", a.id, a.date, a.name || a.title, a.pacienteId || "", input.value.trim());
+            toast("Celular guardado en la ficha. Ya puede escribirle por WhatsApp.");
+            loadList();
+            after();
+          });
+        });
+        open.replaceWith(form);
+        input.focus();
+      } }, "+ Agregar celular");
+      return open;
+    }
+
     function waLink(a) {
       let digits = (a.phone || "").replace(/\D/g, "");
       if (digits.length === 9) digits = "51" + digits;
       if (digits.length < 11) return "";
-      const when = a.date === isoDate(limaNow()) ? "hoy" : a.date === addDays(isoDate(limaNow()), 1) ? "mañana" : longDate(a.date);
+      const when = a.date === isoDate(limaNow()) ? "hoy" : a.date === addDays(isoDate(limaNow()), 1) ? "mañana" : "el " + longDate(a.date);
+      // Solo se pide confirmar una cita que aún no pasó; en las demás se abre el chat sin mensaje.
+      if (!canConfirm(a)) return `https://wa.me/${digits}`;
       const text = `Hola ${firstName(a.name)}, le saludamos de ${CLINIC}. Le recordamos su cita${a.service ? " de " + a.service : ""} ${when} a las ${hour12(a.start)} en C. los Palmitos 393, San Juan de Lurigancho. ¿Nos confirma su asistencia? Gracias.`;
       return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
     }
@@ -1171,7 +1205,7 @@
       const st = STATES[a.estado] || STATES.programada;
       const wa = waLink(a);
       const acts = el("div", { class: "acts" },
-        wa ? el("a", { class: "btn wa", href: wa, target: "_blank", rel: "noopener" }, "WhatsApp") : el("span", { class: "muted" }, "Sin celular"),
+        wa ? el("a", { class: "btn wa", href: wa, target: "_blank", rel: "noopener" }, a.estado === "programada" && canConfirm(a) ? "Pedir confirmación" : "WhatsApp") : phoneAdder(a, after),
         a.estado !== "confirmada" && a.estado !== "atendida" ? el("button", { class: "btn", type: "button", onclick: () => setState(a, "confirmada", after) }, "Confirmó") : null,
         !opts.compact && a.estado !== "atendida" ? el("button", { class: "btn primary", type: "button", onclick: () => setState(a, "atendida", after) }, "Atendida") : null,
         !opts.compact && a.estado !== "no_asistio" && a.estado !== "atendida" ? el("button", { class: "btn", type: "button", onclick: () => setState(a, "no_asistio", after) }, "No asistió") : null,
